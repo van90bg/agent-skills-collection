@@ -1,10 +1,10 @@
 ---
 name: multi-agent-orchestration
-description: Orchestration policy for multi-agent (Enterprise Ops) work and evidence adjudication — Lead Coordinator, a five-phase pipeline with a mandatory plan-approval gate, sequential scheduling that protects single-board hardware, evidence-first findings (4 parts), four-class bug triage, two-head debate, and capability-based adapters for Paseo / OpenCode / Antigravity / Pi.dev. Use when taking the Lead Coordinator role, delegating to subagents, or running a large audit/refactor that needs a plan gate.
+description: Orchestration policy for multi-agent (Enterprise Ops) work and evidence adjudication — Lead Coordinator, a five-phase pipeline with an independent plan audit and a mandatory approval gate, sequential scheduling that protects single-board hardware, evidence-first findings (4 parts), four-class bug triage, two-head debate, and capability-based adapters for Paseo / OpenCode / Antigravity / Pi.dev. Use when taking the Lead Coordinator role, delegating to subagents, or running a large audit/refactor that needs a plan gate.
 license: MIT
 metadata:
   author: van90bg
-  version: "1.9"
+  version: "2.0"
   category: core
   triggers: ["orchestrate", "delegate", "multi-agent", "lead coordinator", "subagent", "audit", "refactor", "plan approval"]
 ---
@@ -58,10 +58,13 @@ cores, limited RAM (the exact figures belong to machine-level memory, not to thi
    - Never let a head "work shorthanded" without saying so in the final report; a synthesised answer that
      silently drops a phase is worse than a short report that names the gap.
 
-## 2. The Five-Phase Pipeline
+## 2. The Pipeline — five work phases, one independent plan audit between Phase 1 and Phase 2
 
 ```
 Phase 1: Survey & Plan (se-planner)
+               │
+               ▼
+Phase 1.5: Plan Audit (se-plan-reviewer, read-only)  ← PA0/PA1 = back to Phase 1
                │
                ▼
    [MANDATORY STOP: USER APPROVES THE PLAN]
@@ -79,6 +82,19 @@ Phase 4: Independent Review (se-reviewer)
 Phase 5: Docs & Release (se-documenter)
 ```
 
+
+**Four rules of the plan gate** (Phase 1.5 is mandatory — see the role table in §5):
+
+1. **No self-approval.** The planner never approves its own plan; `se-plan-reviewer` does, and it runs
+   on a DIFFERENT model family from the planner (independence is the point).
+2. **Blocking verdicts.** `PA0` (plan misses / contradicts the user requirement, or does work the user
+   did not ask for) and `PA1` (a step that cannot be verified, a wrong gate-interaction table, a number
+   without the command that produced it) block the pipeline. `PA2` (presentation) is recorded, never
+   blocking.
+3. **Two rounds, then escalate.** A failing audit returns to Phase 1 with the findings list. Round 3
+   never happens silently: the Lead escalates to the user with both the plan and the findings.
+4. **The verdict lives in the plan file**, in a `## Thẩm định plan` section: verdict, round, findings.
+   This is the auditor's only write, and the reason a later phase can re-derive why the plan was trusted.
 1. **Phase 1 — Survey & Plan (`se-planner`, read-only):** measure the current state with real commands,
    never from memory; write the plan into the repo's plan directory using the repo's plan template; run
    the repo's plan gate until it passes. Rules the plan gate cannot express (vague wording, missing
@@ -182,6 +198,27 @@ two-head debate) is **harness-agnostic and invariant**. Only the execution layer
   Verify with the parent stripped of its own read tools, so the facts can only come from a child:
   `pi -p --tools subagent "use the subagent tool with agent scout to report X with file:line"`.
 
+#### Materialize a profile exactly — the profile owns the reasoning level
+
+A profile is launch configuration, not a suggestion. When you delegate, copy **`model` and
+`thinkingOptionId` verbatim** into `create_agent` (or `update_agent`). Do not round the level up "because
+this looks hard", and do not leave `thinkingOptionId` out — the child then runs at the caller's level, which
+is how a `high` reviewer ends up at `max` and a `low` tester at `high` (measured: three live agents drifted
+to `max` against profiles that said `high`).
+
+`update_agent` only accepts **live** agents (`idle`/`running`); a `closed` agent answers
+`Unknown agent '<id>'` even though it still appears in `list_agents`, so fix drift while the agent is alive.
+
+After creating or updating, verify — one line, no guessing:
+
+```bash
+paseo ls --json | jq -r '.[] | select(.provider|test("magpie/group")) | "\(.shortId) \(.provider) \(.thinking)"'
+```
+
+Every row must match its profile's `thinkingOptionId`. `audit-pins.sh` checks the same thing across
+surfaces; run it after any model, provider or profile change, and on a weekly timer, because nothing else
+warns you when a routing group's members move under a role.
+
 #### Role ids are the contract — one name per role, on every surface
 
 The phase ids in §2 (`se-planner`, `se-coder`, `se-tester`, `se-reviewer`, `se-documenter`, plus
@@ -193,6 +230,7 @@ Phase 1. Keep one row per role and reconcile it when any surface moves:
 | Phase / role | Paseo profile id | Pi agent file (`~/.pi/agent/agents/`) | magpie routing group | Bash fallback |
 |---|---|---|---|---|
 | 1 planner (read-only) | `se-planner` | `se-planner.md` | `group/se-planner` | `paseo run --provider pi/magpie/group/se-planner --title plan "…"` |
+| 1.5 plan auditor (read-only) | `se-plan-reviewer` | `se-plan-reviewer.md` | `group/se-plan-reviewer` | same, `--title plan-audit` |
 | 2 coder | `se-coder` | `se-coder.md` | `group/se-coder` | same, `--title code` |
 | 3 tester | `se-tester` | `se-tester.md` | `group/se-tester` | same, `--title test` |
 | 4 reviewer (read-only) | `se-reviewer` | `se-reviewer.md` | `group/se-reviewer` | same, `--title review` |
@@ -441,6 +479,8 @@ gets silently skipped.
 | 13 | Every `model:` pin names an id the provider actually serves — verified against `/v1/models`, not remembered |
 | 14 | Before declaring a delegation tool missing, the codemode namespace (`ALL_TOOLS` / `searchTools`) and the `paseo` CLI fallback were both checked |
 | 15 | Each role's reasoning level is identical on every launch surface (`thinking:` in the agent file == `thinkingOptionId` in the profile), and the level actually reached the wire (`effort=` in `magpie usage`) |
+| 16 | The plan audit ran and closed with 0 open PA0/PA1, and its verdict is written in the plan's `## Thẩm định plan` section |
+| 17 | The plan auditor ran on a model family different from the planner's (`magpie group show se-plan-reviewer` vs `se-planner`) |
 
 ## References
 
