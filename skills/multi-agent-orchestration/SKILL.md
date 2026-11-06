@@ -4,9 +4,9 @@ description: Orchestration policy for multi-agent (Enterprise Ops) work and evid
 license: MIT
 metadata:
   author: van90bg
-  version: "2.0"
+  version: "2.1"
   category: core
-  triggers: ["orchestrate", "delegate", "multi-agent", "lead coordinator", "subagent", "audit", "refactor", "plan approval"]
+  triggers: ["orchestrate", "delegate", "multi-agent", "lead coordinator", "subagent", "audit", "refactor", "plan approval", "blast radius"]
 ---
 
 # Multi-Agent Orchestration — Delegation & Evidence Adjudication
@@ -58,11 +58,41 @@ cores, limited RAM (the exact figures belong to machine-level memory, not to thi
    - Never let a head "work shorthanded" without saying so in the final report; a synthesised answer that
      silently drops a phase is worse than a short report that names the gap.
 
-## 2. The Pipeline — five work phases, one independent plan audit between Phase 1 and Phase 2
+## 2. The Pipeline — Risk-Tiered Routing, Plan Gate & Context-Slimming
+
+Not every change carries the same blast radius. To prevent pipeline exhaustion on constrained hardware
+while guaranteeing zero regressions on security-critical paths, routing is gated by **machine-computed blast radius**:
+
+```
+                             [Task / Change]
+                                    │
+                                    ▼
+                     ┌─────────────────────────────┐
+                     │   Machine Blast Radius      │
+                     │  (scripts/blast-radius.sh)  │
+                     └──────────────┬──────────────┘
+                                    │
+          ┌─────────────────────────┼─────────────────────────┐
+          ▼                         ▼                         ▼
+   [Tier 0: Docs & Metrics]  [Tier 1: Standard Source]  [Tier 2: Critical & Core]
+   - No code modified        - UI, CSS, single view    - Auth, Config, Workflows,
+   - Fast-track: host gate   - Plan + 1-round audit    - Strict 5-phase pipeline,
+     + documenter only       - Diff-only review          Adversarial review
+```
+
+### Risk Tiers (computed by host script, never self-reported by coder)
+
+| Tier | Scope / Triggers | Pipeline Path | Reviewer Context |
+|---|---|---|---|
+| **Tier 0: Docs-only** | `*.md`, docs, metrics, logs, 0 executable code modified | **Bypass Phase 1, 1.5 & 4:** Run deterministic verify → Phase 5 documenter | None (Bypassed) |
+| **Tier 1: Standard** | UI views, CSS, localized bugfix, no core/auth/workflow touched | **Lean 5-phase:** Planner (with fail-fast gate) → Plan-Reviewer (1 round) → Coder → Host Test → Reviewer (Diff-only) | Slimmed: `git diff -U3` + test evidence |
+| **Tier 2: Critical** | Touches `Auth`, `Config`, `Idempotency`, `Settings`, `.github/workflows/`, `package.json` | **Full Strict 5-phase:** Full plan audit + isolated worktree coder + full adversarial review | Deep: Diff + source files + security invariants |
+
+### The Pipeline Structure
 
 ```
 Phase 1: Survey & Plan (se-planner)
-               │
+               │ (Must pass host plan-check gate first)
                ▼
 Phase 1.5: Plan Audit (se-plan-reviewer, read-only)  ← PA0/PA1 = back to Phase 1
                │
@@ -73,28 +103,34 @@ Phase 1.5: Plan Audit (se-plan-reviewer, read-only)  ← PA0/PA1 = back to Phase
 Phase 2: Implement (se-coder)
                │
                ▼
-Phase 3: Test & Quality (se-tester)
+Phase 3: Test & Quality (se-tester or Host Runner)
                │
                ▼
-Phase 4: Independent Review (se-reviewer)
+Phase 4: Independent Review (se-reviewer, read-only) ← Diff-only (Tier 1) or Deep (Tier 2)
                │
                ▼
 Phase 5: Docs & Release (se-documenter)
 ```
 
-
-**Four rules of the plan gate** (Phase 1.5 is mandatory — see the role table in §5):
+**Four rules of the plan gate** (Phase 1.5 is mandatory for Tier 1 & 2):
 
 1. **No self-approval.** The planner never approves its own plan; `se-plan-reviewer` does, and it runs
    on a DIFFERENT model family from the planner (independence is the point).
-2. **Blocking verdicts.** `PA0` (plan misses / contradicts the user requirement, or does work the user
+2. **Fail-Fast Pre-check (Machine filter before LLM):** Before Phase 1.5 is invoked, `se-planner` MUST
+   run the repo's deterministic plan gate (e.g. `node scripts/check-plan.js <plan>`). Mechanical errors
+   (broken anchors, unquoted numbers, missing sections) must be fixed immediately by the planner so the
+   human/LLM auditor is never wasted on syntax errors.
+3. **Blocking verdicts.** `PA0` (plan misses / contradicts the user requirement, or does work the user
    did not ask for) and `PA1` (a step that cannot be verified, a wrong gate-interaction table, a number
    without the command that produced it) block the pipeline. `PA2` (presentation) is recorded, never
    blocking.
-3. **Two rounds, then escalate.** A failing audit returns to Phase 1 with the findings list. Round 3
+4. **Two rounds, then escalate.** A failing audit returns to Phase 1 with the findings list. Round 3
    never happens silently: the Lead escalates to the user with both the plan and the findings.
-4. **The verdict lives in the plan file**, in a `## Thẩm định plan` section: verdict, round, findings.
+5. **The verdict lives in the plan file**, in a `## Thẩm định plan` section: verdict, round, findings.
    This is the auditor's only write, and the reason a later phase can re-derive why the plan was trusted.
+
+### Detailed Phase Execution
+
 1. **Phase 1 — Survey & Plan (`se-planner`, read-only):** measure the current state with real commands,
    never from memory; write the plan into the repo's plan directory using the repo's plan template; run
    the repo's plan gate until it passes. Rules the plan gate cannot express (vague wording, missing
@@ -102,11 +138,13 @@ Phase 5: Docs & Release (se-documenter)
 2. **Phase 2 — Implement (`se-coder`):** work only inside the approved plan's scope; prefer an isolated
    branch or worktree; obey the repo's deterministic-edit rule and preserve its declared encoding and
    line-ending invariants.
-3. **Phase 3 — Test & Quality (`se-tester`):** run the repo's full test suite and the complete gate chain
-   listed in `AGENTS.md`; report every failure through the four-part evidence contract (§3).
-4. **Phase 4 — Independent Review (`se-reviewer`, read-only):** audit the diff against the acceptance
-   criteria; run adversarial checks for logic errors, OWASP-class security gaps, and dishonest tests or
-   mocks that assert the wrong thing.
+3. **Phase 3 — Test & Quality (`se-tester` or Host Runner):** run the repo's full test suite and the
+   complete gate chain listed in `AGENTS.md`; report every failure through the four-part evidence contract (§3).
+4. **Phase 4 — Independent Review (`se-reviewer`, read-only):**
+   - **Context-Slimming (Diff-First):** Provide `git diff -U3`, host test evidence, and `blast-radius` metadata.
+     Do not reload entire repo documentation.
+   - For Tier 1: Focus on diff correctness, edge cases, and test assertions.
+   - For Tier 2: Perform deep adversarial audit on permission bypasses, state mutations, and concurrency.
 5. **Phase 5 — Docs & Release (`se-documenter`):** take live numbers from the repo's single stats source
    instead of retyping them; update the progress log and docs in the same commit; bump SemVer per the
    repo's rule; keep 1 task = 1 commit = 1 push.
