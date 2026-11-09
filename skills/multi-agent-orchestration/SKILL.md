@@ -4,7 +4,7 @@ description: Orchestration policy for multi-agent (Enterprise Ops) work and evid
 license: MIT
 metadata:
   author: van90bg
-  version: "2.1"
+  version: "2.2"
   category: core
   triggers: ["orchestrate", "delegate", "multi-agent", "lead coordinator", "subagent", "audit", "refactor", "plan approval", "blast radius"]
 ---
@@ -131,20 +131,43 @@ Phase 5: Docs & Release (se-documenter)
 
 ### Detailed Phase Execution
 
-1. **Phase 1 — Survey & Plan (`se-planner`, read-only):** measure the current state with real commands,
-   never from memory; write the plan into the repo's plan directory using the repo's plan template; run
-   the repo's plan gate until it passes. Rules the plan gate cannot express (vague wording, missing
-   anchors) still apply — the plan must name *what*, *where*, *how*, *why* and *how it is verified*.
-2. **Phase 2 — Implement (`se-coder`):** work only inside the approved plan's scope; prefer an isolated
-   branch or worktree; obey the repo's deterministic-edit rule and preserve its declared encoding and
-   line-ending invariants.
-3. **Phase 3 — Test & Quality (`se-tester` or Host Runner):** run the repo's full test suite and the
-   complete gate chain listed in `AGENTS.md`; report every failure through the four-part evidence contract (§3).
+1. **Phase 1 — Survey & Plan (`se-planner`, read-only):**
+   - **Progressive Clarification (1 question at a time):** if a core requirement is ambiguous, clarify one
+     question per turn with the user before locking the plan; record any remaining defaults explicitly in an
+     `## Assumptions` bullet list.
+   - **Spec Contract (`REQ` & `AC`):** measure the current state with real commands, never from memory;
+     write the plan into the repo's plan directory using the repo's plan template. Document only changed
+     behavior using `### REQ<n>: <Actor> MUST <capability>` (`Delta: added | modified | removed`, with a
+     `Before:` baseline grounded in `file:line` when `modified`/`removed`, and `Verified by:` linking to
+     `[AC<n>]` or an existing test). Number acceptance criteria continuously `AC1..ACn`, each with `GIVEN`,
+     `WHEN`, `THEN` (measurable outcome) and a concrete `Example`.
+   - Run the repo's plan gate until it passes. Once Phase 1.5 (`se-plan-reviewer`) passes and the user
+     approves (`duyệt` / `LGTM` / `GREEN FLAG`), the `REQ`/`AC` contract is **frozen** — later phases must
+     never alter or weaken `AC` scenarios to obtain a green run.
+2. **Phase 2 — Implement (`se-coder`):**
+   - Work only inside the approved plan's scope; prefer an isolated branch or worktree; obey the repo's
+     deterministic-edit rule and preserve its declared encoding and line-ending invariants.
+   - **AC Probe Matrix:** run every `AC1..ACn` probe in scope and return the complete matrix (`AC<n>`,
+     exact `probe` command, `probeStatus: passed | failed | not-run`).
+   - **Structured Escalation (`E1..En`) instead of guessing:** if the frozen contract contradicts the
+     codebase, lacks a required architectural decision, or hits a blocker that cannot be resolved inside the
+     contract, the coder MUST stop and return `STATUS: ESCALATION` (`E1..En` with `question`, `context` +
+     `file:line`, `options` with consequences, and `recommendation` or `null`) for the Lead/user to resolve.
+   - **DeepSeek Execution Protocol (The Freebuff Invariant):** when `se-coder` (or `se-devops`) runs on
+     DeepSeek models (`group/se-coder`), the Lead Coordinator prompt MUST enforce batched execution
+     (`## Work in batches`) and the invariant: *"Batching is about fewer round trips, never about doing less."*
+     Never use budget/cost-saving wording (which induces corner-cutting); inject the `stepPrompt` reminder
+     to prevent regression to 1-tool-per-turn latency (see `deepseek-buff/SKILL.md`).
+3. **Phase 3 — Test & Quality (`se-tester` or Host Runner):** independently regenerate every `AC1..ACn`
+   proof (`probeStatus: passed | failed | not-run`) without trusting the coder's report, and run the repo's
+   full test suite and gate chain listed in `AGENTS.md`; report every non-passing `AC` or gate failure
+   through the four-part evidence contract (§3).
 4. **Phase 4 — Independent Review (`se-reviewer`, read-only):**
-   - **Context-Slimming (Diff-First):** Provide `git diff -U3`, host test evidence, and `blast-radius` metadata.
-     Do not reload entire repo documentation.
-   - For Tier 1: Focus on diff correctness, edge cases, and test assertions.
+   - **Context-Slimming (Diff-First):** Provide `git diff -U3`, host test evidence, `AC1..ACn` probe
+     matrices, and `blast-radius` metadata. Do not reload entire repo documentation.
+   - For Tier 1: Focus on diff correctness, `REQ`/`Delta`/`AC` fidelity, edge cases, and test assertions.
    - For Tier 2: Perform deep adversarial audit on permission bypasses, state mutations, and concurrency.
+   - Recommend an explicit disposition for each finding (`F1..Fn`): `fix-code`, `revise-spec`, or `reject`.
 5. **Phase 5 — Docs & Release (`se-documenter`):** take live numbers from the repo's single stats source
    instead of retyping them; update the progress log and docs in the same commit; bump SemVer per the
    repo's rule; keep 1 task = 1 commit = 1 push.
@@ -168,6 +191,12 @@ A finding from `se-tester` is routed onward only when it is complete.
    - `flaky` — rerun twice; if it does not reproduce, record it as known debt and do not block the pipeline.
 3. **Testers do not diagnose root causes.** A tester records objective facts only; root-cause analysis
    and the fix belong to the coder and the reviewer.
+4. **Three explicit finding dispositions (Lead / User decision):**
+   - `fix-code` — implementation defect inside the approved contract → route to `se-coder`, then re-verify.
+   - `revise-spec` — the finding exposes a contradiction or gap in the approved plan/spec itself → reopen
+     Phase 1 (`se-planner` + `se-plan-reviewer`) to revise the contract before touching code.
+   - `reject` — false positive or out-of-contract style preference → record the rejection rationale so
+     later verification passes do not re-raise the same finding.
 
 ## 4. Two-Head Technical Debate
 
@@ -371,7 +400,23 @@ What that actually means, measured on this pipeline:
 - Keep at least one deterministic role if the level is part of an audit contract (reviewer, debate heads):
   a classifier that answers “low” to a subtle review question quietly weakens the gate.
 
-#### Probe the model pin before the first delegation
+#### DeepSeek Execution Protocol (The Freebuff Invariant)
+
+When delegating to roles routed to DeepSeek (`se-coder`, `se-devops` via `magpie/group/se-*`):
+1. **Enforce Dual-Layer Batching:**
+   - Always append `## Work in batches` to the task prompt: batch all searches (1 turn), batch all file reads (5–15 files in 1 turn), and batch all edits + verification checks in 1 turn.
+   - Inject the per-step reminder (`stepPrompt`):
+     `Work in batches: put every tool call you can already make into this response (all searches, all relevant files, all edits with their checks in one command). Once every part of the request is done and checked, give the final message instead.`
+2. **Never Trigger "Budget Laziness":**
+   - The golden invariant: *"Batching is about fewer round trips, never about doing less: do every part of the request and verify it."*
+   - Never use "costs less", "budget is limited", or "minimal viable fix" phrasing, which induces DeepSeek Flash to skip test runs or cut corners.
+3. **Tool Call JSON & Wire Protocol Safety:**
+   - Be aware of DeepSeek's tendency to drop JSX string escapes (`<div className="card">`) or unclose array brackets; use `deepseek-buff/scripts/repair-tool-json.js` if parsing raw tool payloads.
+   - Wire messages: `reasoning_content` must sit directly on the message carrying `tool_calls` (never split into consecutive assistant messages).
+4. **Context Cache & Effort:**
+   - DeepSeek prefix cache TTL is ~15 min; compaction triggers at 40k floor after 15m idle.
+   - If setting effort manually, map `medium` ➔ `high` (DeepSeek V4 has no distinct medium rung; clamping to low silently downgrades reasoning).
+
 #### Probe the model pin before the first delegation
 
 A `model:` line in a Pi agent file, or a `model` in a Paseo profile, is a **claim about the provider's
@@ -519,6 +564,9 @@ gets silently skipped.
 | 15 | Each role's reasoning level is identical on every launch surface (`thinking:` in the agent file == `thinkingOptionId` in the profile), and the level actually reached the wire (`effort=` in `magpie usage`) |
 | 16 | The plan audit ran and closed with 0 open PA0/PA1, and its verdict is written in the plan's `## Thẩm định plan` section |
 | 17 | The plan auditor ran on a model family different from the planner's (`magpie group show se-plan-reviewer` vs `se-planner`) |
+| 18 | Every plan requirement uses `REQ<n>` (`Delta: added\|modified\|removed` + `Verified by`) mapped to continuous `AC1..ACn` (`GIVEN`/`WHEN`/`THEN`/`Example`) |
+| 19 | Both `se-coder` and `se-tester` returned a complete `AC1..ACn` `probeStatus` matrix (`passed`/`failed`/`not-run`), and any contract blocker used structured escalation (`E1..En`) or `revise-spec` rather than silent spec drift |
+| 20 | For roles routed to DeepSeek (`se-coder`, `se-devops`), the batched execution protocol was enforced and prompts excluded cost/budget-laziness triggers |
 
 ## References
 
