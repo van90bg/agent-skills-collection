@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "doc": "Ownership contract for skill sources and their harness exposure. Consumed by skills/magpie-ops/scripts/skill-source-check.py (query-only). Roots are configurable so the same manifest validates an isolated worktree and the live host without editing it; no absolute checkout path is stored here.",
+  "roots": {
+    "repo": {"env": "SKILLS_REPO", "default": ".."},
+    "library": {"env": "MAGPIE_LIBRARY", "default": "~/.config/magpie/library/skills"},
+    "agents": {"env": "AGENTS_SKILLS", "default": "~/.agents/skills"}
+  },
+  "repoAliases": {
+    "env": "SKILLS_REPO_ALIASES",
+    "default": [],
+    "doc": "Other checkouts of this same collection that aliases may point at (e.g. the primary checkout while the gate runs from an isolated worktree). Same canonical path in a different root is a note, not drift."
+  },
+  "exposurePolicy": {
+    "modelRoster": "never synchronized — agents/model rosters live in library.json and are owned by the library, not by the skill source",
+    "mutation": "exposure changes go through `magpie library skill …` subcommands only; library.json is never hand-edited, and this gate only reads it",
+    "generated": "generated surfaces (router index, hashes) are compared on their declared fields, never on a whole-file hash"
+  },
+  "linkCheck": {"globs": ["skills/**/*.md", "docs/**/*.md"]},
+  "skills": {
+    "multi-agent-orchestration": {
+      "owner": "source-repo",
+      "source": "skills/multi-agent-orchestration/SKILL.md",
+      "descriptionMustContain": ["ownership", "approval", "evidence"],
+      "exposure": [
+        {"surface": "library", "type": "symlink", "path": "multi-agent-orchestration", "canonical": "skills/multi-agent-orchestration"},
+        {"surface": "agents", "type": "symlink", "path": "multi-agent-orchestration", "canonical": "skills/multi-agent-orchestration"}
+      ]
+    },
+    "debate": {
+      "owner": "source-repo",
+      "source": "skills/debate/SKILL.md",
+      "descriptionMustContain": ["OpenCode Task", "debate-paseo", "council-mode"],
+      "descriptionMustNotContain": ["through subagents"],
+      "exposure": [
+        {
+          "surface": "library",
+          "type": "copy",
+          "path": "debate",
+          "fields": ["description"],
+          "syncState": "pending",
+          "descriptionMustContain": ["OpenCode Task"],
+          "doc": "The library copy is an independent local copy; only the responsibility description is in the sync contract. agents/model roster is library-owned and ignored here."
+        }
+      ]
+    },
+    "debate-paseo": {
+      "owner": "source-repo",
+      "source": "skills/debate-paseo/SKILL.md",
+      "descriptionMustContain": ["Paseo MCP", "council-mode"],
+      "exposure": [
+        {"surface": "library", "type": "symlink", "path": "debate-paseo", "canonical": "skills/debate-paseo"},
+        {"surface": "agents", "type": "symlink", "path": "debate-paseo", "canonical": "skills/debate-paseo"}
+      ]
+    },
+    "deepseek-buff": {
+      "owner": "source-repo",
+      "source": "skills/deepseek-buff/SKILL.md",
+      "exposure": [
+        {"surface": "library", "type": "symlink", "path": "deepseek-buff", "canonical": "skills/deepseek-buff"},
+        {"surface": "agents", "type": "symlink", "path": "deepseek-buff", "canonical": "skills/deepseek-buff"}
+      ]
+    },
+    "magpie-ops": {
+      "owner": "source-repo",
+      "source": "skills/magpie-ops/SKILL.md",
+      "exposure": [
+        {"surface": "library", "type": "symlink", "path": "magpie-ops", "canonical": "skills/magpie-ops"}
+      ]
+    },
+    "audit-report-format": {
+      "owner": "source-repo",
+      "source": "skills/audit-report-format/SKILL.md",
+      "descriptionMustContain": ["Output contract only", "does not grant or request delegation"],
+      "descriptionMustNotContain": ["opens the audit"],
+      "exposure": []
+    },
+    "code-review-and-quality": {
+      "owner": "copy",
+      "exposure": [
+        {
+          "surface": "library",
+          "type": "copy",
+          "path": "code-review-and-quality",
+          "descriptionMustContain": ["code review"],
+          "doc": "Library-local copy with no repo counterpart. Owns the review checklist; description responsibilities are asserted here, content is not compared."
+        }
+      ]
+    },
+    "ponytail": {
+      "owner": "copy",
+      "exposure": [
+        {
+          "surface": "library",
+          "type": "copy",
+          "path": "ponytail",
+          "descriptionMustContain": ["smallest change"],
+          "doc": "Library-local copy with no repo counterpart. Owns the smallest-complete-change discipline."
+        }
+      ]
+    },
+    "hyperframes-cli": {
+      "owner": "third-party",
+      "exposure": [
+        {"surface": "library", "type": "copy", "path": "hyperframes-cli", "doc": "Third-party (heygen-com/hyperframes). Content and model roster are vendor-owned; only presence is checked."}
+      ]
+    },
+    "uizze-ui": {
+      "owner": "third-party",
+      "exposure": [
+        {"surface": "library", "type": "copy", "path": "uizze-ui", "doc": "Third-party (uizze/uizze). Content and model roster are vendor-owned; only presence is checked."}
+      ]
+    },
+    "magpie-quota": {
+      "owner": "third-party",
+      "exposure": [
+        {"surface": "library", "type": "copy", "path": "magpie-quota", "doc": "Shipped with the magpie package, not by this repo."}
+      ]
+    },
+    "magpie-setup": {
+      "owner": "third-party",
+      "exposure": [
+        {"surface": "library", "type": "copy", "path": "magpie-setup", "doc": "Shipped with the magpie package, not by this repo."}
+      ]
+    },
+    "modern-web-guidance": {
+      "owner": "third-party",
+      "exposure": [
+        {"surface": "library", "type": "copy", "path": "modern-web-guidance", "doc": "Vendor-installed; only presence is checked."}
+      ]
+    }
+  }
+}

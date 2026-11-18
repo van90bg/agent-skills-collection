@@ -8,8 +8,15 @@
 #   2. Pi agent files (~/.pi/agent/agents/*.md) -> same two checks
 #   3. Cross-surface thinking      -> profile thinkingOptionId == agent file `thinking:`
 #   4. Cross-surface coverage      -> every profile id has a pi agent twin
-#   5. --probe                     -> ask each group member what model it *really* serves
-#                                     (an id can lie: autoclaw/zai_auto serves deepseek-vision-exp).
+#   5. --probe                     -> ask each group member whether it answers, and check what it
+#                                     *really* serves (an id can lie: autoclaw/zai_auto serves
+#                                     deepseek/deepseek-v4-flash-vision-exp).
+#
+#                                     The gateway echoes the requested alias back in the response
+#                                     `model` field, so the response body cannot reveal the upstream
+#                                     family. The usage ledger can: it records `served` per call.
+#                                     So the family check reads $MAGPIE_USAGE (default
+#                                     ~/.config/magpie/usage.jsonl) and compares the true upstream id.
 #                                     A deliberate exception is declared in
 #                                     ~/.config/magpie/audit-pins.exceptions, one line per member:
 #                                       group/se-coder autoclaw/zai_auto -> deepseek
@@ -121,6 +128,61 @@ def load_exceptions():
 EXCEPTIONS = load_exceptions()
 
 
+USAGE_LEDGER = os.environ.get(
+    "MAGPIE_USAGE", os.path.expanduser("~/.config/magpie/usage.jsonl")
+)
+
+
+def _tail_bytes(path, max_bytes=12 * 1024 * 1024):
+    """Last `max_bytes` of a file, split into lines (a rotated/absent file is not fatal)."""
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            start = max(0, fh.tell() - max_bytes)
+            fh.seek(start)
+            blob = fh.read()
+    except OSError:
+        return []
+    lines = blob.split(b"\n")
+    return lines[1:] if start > 0 else lines
+
+
+_UPSTREAM = None
+
+
+def upstream_map():
+    """(provider, bare model id) -> the upstream id that provider really served, most often.
+
+    The gateway echoes the requested alias in the response body, so the ledger is the only
+    place the true upstream family survives. Without it a lying id is undetectable.
+    """
+    global _UPSTREAM
+    if _UPSTREAM is not None:
+        return _UPSTREAM
+    from collections import Counter
+
+    counts = {}
+    for raw in _tail_bytes(USAGE_LEDGER):
+        if not raw.strip():
+            continue
+        try:
+            rec = json.loads(raw)
+        except Exception:  # noqa: BLE001
+            continue
+        prov, model, served = rec.get("provider"), rec.get("model"), rec.get("served")
+        if not prov or not model or not served:
+            continue
+        counts.setdefault((prov, model), Counter())[served] += 1
+    _UPSTREAM = {k: c.most_common(1)[0][0] for k, c in counts.items()}
+    return _UPSTREAM
+
+
+def real_upstream(member: str):
+    """The id the provider truly served for `member`, or None when the ledger is silent."""
+    prov, _, bare = member.partition("/")
+    return upstream_map().get((prov, bare))
+
+
 def probe_member(model: str):
     """Ask the router what this member actually serves. Returns (served, error)."""
     base = router_base()
@@ -180,18 +242,29 @@ def probe_groups(cat):
                         f"'{member}' to the end of the list"
                     )
                 continue
+            # `served` is only the alias echoed back, so fall back to the ledger for the truth.
+            real = real_upstream(member)
+            truth = real or served
             expected = EXCEPTIONS.get((gid, member))
             if expected:
-                if expected not in (served or "").lower():
+                if expected not in (truth or "").lower():
                     problems.append(
                         f"group/{gid} member '{member}' is declared to serve a '{expected}' model but "
-                        f"actually serves '{served}' — the exception no longer holds"
+                        f"actually serves '{truth}'"
+                        f" ({'ledger' if real else 'alias only'}) — the exception no longer holds"
                     )
                 continue
-            if norm(served or "") != norm(member) and norm(served or "") not in norm(member) \
-                    and norm(member) not in norm(served or ""):
+            if not real:
+                # No ledger row yet: the alias is all we have, so the family cannot be verified.
+                warnings.append(
+                    f"group/{gid} member '{member}': no usage row in {USAGE_LEDGER}, so the family "
+                    f"it really serves is unverified (the gateway only echoes the alias)"
+                )
+                continue
+            if norm(truth) != norm(member) and norm(truth) not in norm(member) \
+                    and norm(member) not in norm(truth):
                 problems.append(
-                    f"group/{gid} member '{member}' actually serves '{served}' — the id lies, so the "
+                    f"group/{gid} member '{member}' actually serves '{truth}' — the id lies, so the "
                     f"group's family policy is not what it says. Declare it in "
                     f"~/.config/magpie/audit-pins.exceptions if that is deliberate"
                 )
@@ -264,6 +337,11 @@ for p in profiles:
 agent_files = sorted(glob.glob(os.path.join(PI_DIR, "agents", "*.md")))
 if not agent_files:
     problems.append(f"{PI_DIR}/agents has no *.md agent files — the subagent tool has nothing to launch")
+models_json_data = load(os.path.join(PI_DIR, "models.json"))
+pi_magpie_models = {
+    m.get("id")
+    for m in models_json_data.get("providers", {}).get("magpie", {}).get("models", [])
+}
 for path in agent_files:
     text = open(path, encoding="utf-8").read()
     m = re.search(r"^model:\s*(\S+)\s*$", text, re.M)
@@ -278,6 +356,10 @@ for path in agent_files:
         continue
     router_id = model.split("/", 1)[1]
     check_model(cat, router_id, f"pi agent '{label}'")
+    if router_id not in pi_magpie_models:
+        problems.append(
+            f"pi agent '{label}': model '{router_id}' is missing from {PI_DIR}/models.json"
+        )
     expected = f"group/{label}"
     if router_id != expected:
         problems.append(

@@ -3,7 +3,10 @@
 # Format:  <group id> <member id> -> <substring the served model must contain>
 # Copy to ~/.config/magpie/audit-pins.exceptions and keep only what is true on that machine.
 # Without a line here, a member whose served model differs from its id is a FAIL.
-
-# AutoClaw's "auto" router is not GLM despite the autoclaw/ prefix: it answers as
-# deepseek/deepseek-v4-flash-vision-exp, which is why it is kept as a DeepSeek fallback in se-coder.
+#
+# The check reads the true upstream id from the usage ledger ($MAGPIE_USAGE, default
+# ~/.config/magpie/usage.jsonl, field `served`), NOT from the response body — the gateway
+# echoes the requested alias back in `model`, so the body can never reveal the real family.
+# A member with no ledger row is reported as a WARN ("family unverified"), not silently passed.
 group/se-coder autoclaw/zai_auto -> deepseek
+group/se-devops autoclaw/zai_auto -> deepseek
