@@ -14,9 +14,13 @@ coder never self-reports its tier: `scripts/blast-radius.sh` computes it from th
 ### Detailed Phase Execution
 
 1. **Phase 1 — Survey & Plan (`se-planner`, read-only):**
-   - **Progressive Clarification (1 question at a time):** if a core requirement is ambiguous, clarify one
-     question per turn with the user before locking the plan; record any remaining defaults explicitly in an
-     `## Assumptions` bullet list.
+   - **Clarification is Phase 0's job, owned by the Lead, not by this phase.** One-question-at-a-time
+     clarification, the playback, the anti-goals and the 2 or 3 approaches live in
+     [`phase-0-design.md`](phase-0-design.md). This role is read-only and has no channel to the user, so an
+     "ask the user" instruction addressed to `se-planner` is a dead instruction.
+   - **A missing fact becomes a written assumption, never a question.** Put it in `## Assumptions`
+     (machine schema) or in `## Việc cần user quyết` (repo schema) and escalate it to the Lead; never
+     invent a requirement to fill the gap, and never block the pipeline on an unasked question.
    - **Spec Contract (`REQ` & `AC`):** measure the current state with real commands, never from memory;
      write the plan into the repo's plan directory using the repo's plan template. Document only changed
      behavior using `### REQ<n>: <Actor> MUST <capability>` (`Delta: added | modified | removed`, with a

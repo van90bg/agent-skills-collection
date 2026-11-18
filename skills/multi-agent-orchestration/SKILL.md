@@ -92,6 +92,10 @@ while guaranteeing zero regressions on security-critical paths, routing is gated
 ### The Pipeline Structure
 
 ```
+Phase 0: Design Gate (Lead, with the user)   ← only if a trigger fires (see reference)
+               │ one open question at a time, playback, anti-goals,
+               │ 2 or 3 approaches, the three baskets, at most one round
+               ▼
 Phase 1: Survey & Plan (se-planner)
                │ (Must pass host plan-check gate first)
                ▼
@@ -144,6 +148,9 @@ executed; it may never relax these invariants:
    inherits a claim it did not see the raw output for.
 4. **A coder that cannot proceed inside the contract escalates (`E1..En`) instead of inventing behavior.**
 5. **One writer per working tree.** Isolation (`worktree`, branch or copy) is the coder's obligation.
+6. **Requirement clarification happens before Phase 1 and the Lead owns it.** For a Tier 2 change, a new
+   feature, or a vague request, Phase 0 settles the playback, the anti-goals and the chosen approach before a
+   plan document exists; `se-planner` receives them and records any remaining gap as an assumption.
 
 ## 3. Evidence & Adjudication
 
@@ -292,6 +299,7 @@ script are in [`references/progress-and-recovery.md`](references/progress-and-re
 
 ## References
 
+- [`references/phase-0-design.md`](references/phase-0-design.md) — Phase 0 design gate: one open question at a time, playback, anti-goals, 2 or 3 approaches, the three baskets
 - [`references/phase-execution.md`](references/phase-execution.md) — phase-by-phase execution detail and the extracted worked example
 - [`references/runtime-adapters.md`](references/runtime-adapters.md) — role ids, routing groups, profile/pin discipline, effort ownership, churn survival
 - [`references/progress-and-recovery.md`](references/progress-and-recovery.md) — wait/resume/receipt contract, legacy measurements, verdict table
