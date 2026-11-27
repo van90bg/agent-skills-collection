@@ -225,6 +225,13 @@ and deliberation is *how* that review is done — not a stage, not a routing tar
    (from `magpie usage`/the run's status) in the `## Review` receipt. When quota runs out or a model
    weakens, the Lead reassigns — it never lowers the independence bar and never silently lets a reviewer
    fall back into the planner's family.
+9. **One rule for group-change rights (the Lead's only routing right).** The Lead owns
+   `group/reviewer-1..3` — its own review panel — and may reassign them with
+   `magpie group set reviewer-N models=…`. Everything else is forbidden: never change the group/routing of
+   **another role** (`se-planner`, `se-plan-reviewer`, `se-coder`, `se-tester`, `se-devops`,
+   `se-documenter`, `scout`) or of the **default** group, and never let a role run on a **fallback that was
+   not authorized**. Changing any group other than `reviewer-1..3` requires the **user's explicit approval**
+   for this session — record that approval in the `## Review` receipt.
 
 ## 5. Capability-Based Harness Adapters
 
