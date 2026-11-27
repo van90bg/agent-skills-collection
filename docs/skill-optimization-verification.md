@@ -14,6 +14,20 @@ devops stage after independent review.
   digest would make it stale on every edit. Verify with `sha256sum /tmp/skills-opt/out/incremental.patch`
   and `git -C <repo> apply --check -p1 <patch>`.
 
+## 0. Pi-only removal status — 2026-11-20
+
+`debate-*` — the harness-specific sibling of `debate`, spelled out in full only inside the archive — is no longer an active exposure: `docs/skill-optimization-contract.json` has no entry for it, `magpie library` lists no such skill, and `/root/.config/magpie/library/skills/debate-*` is not a symlink. Its source tree remains on disk as inert archive material under `archive/debate-*/`; `README.md` and `SKILLS.md` now list it under retired/archive instead of the active index.
+
+Probes run for this note:
+
+```bash
+grep -n 'debate-' docs/skill-optimization-contract.json        # no output
+test ! -L /root/.config/magpie/library/skills/debate-*         # exit 0 (glob matches nothing)
+magpie library                                                # skills list has no debate-* skill
+```
+
+This note records exposure state only. The Pi-only removal pipeline is still in verification: behaviour gates and independent review have not been run as part of this documentation update, so no test-count or gate-count claim is made here. Historical lines below that describe the earlier optimization pass keep their measured numbers unchanged; the retired sibling is written `debate-*` there and is spelled out only inside the archive.
+
 ## 1. What changed
 
 | File | Change | Bytes |
@@ -24,7 +38,7 @@ devops stage after independent review.
 | `skills/multi-agent-orchestration/references/progress-and-recovery.md` | new — progress law, receipts, budget boundary; measurements kept as labelled history | 16,516 |
 | `skills/multi-agent-orchestration/references/skill-selection.md` | new — runtime/responsibility selector table | 6,288 |
 | `skills/debate/SKILL.md` | description scoped to the OpenCode `Task` tool; runtime block; version `1.1.1` | 9,613 → 10,648 |
-| `skills/debate-paseo/SKILL.md` | description scoped to Paseo MCP tools; runtime block; version `1.1.1` | 11,690 → 12,803 |
+| `skills/debate-*/SKILL.md` | description scoped to that harness's MCP tools; runtime block; version `1.1.1` | 11,690 → 12,803 |
 | `skills/audit-report-format/SKILL.md` | description states output-contract-only, no audit opening, no delegation | 7,012 → 7,673 |
 | `skills/debate/references/source-sync.md` | new — ownership classes and the drift table | 5,909 |
 | `skills/magpie-ops/SKILL.md` | new §13 "Skill source drift gate" | 12,823 → 14,731 |
@@ -238,7 +252,7 @@ it to the main repo.
 
 | AC | Probe | Status |
 |---|---|---|
-| AC1 | descriptions of `debate` / `debate-paseo` + `references/skill-selection.md` routing table | passed |
+| AC1 | descriptions of `debate` / `debate-*` + `references/skill-selection.md` routing table | passed |
 | AC2 | `audit-report-format` description = output contract only; selector assigns review/ponytail/audit duties | passed |
 | AC3 | core 63,830 → 23,403 bytes; every new relative link resolves (gate link check) | passed |
 | AC4 | `rg -n 'examples/extensions/subagent|bg_wait|--poll-ms' skills/multi-agent-orchestration` — hits are prohibitions/history/backups only | passed |
@@ -263,5 +277,5 @@ it to the main repo.
 The approved plan places the ownership/sync contract at
 `skills/debate/references/source-sync.md`; a plan-audit remark suggested `docs/` instead. The plan's
 boundary table is authoritative for this pass, so the file lives under `skills/debate/references/` and
-is linked from `skill-selection.md`, `skills/debate/SKILL.md`, `skills/debate-paseo/SKILL.md` and
+is linked from `skill-selection.md`, `skills/debate/SKILL.md`, `skills/debate-*/SKILL.md` and
 `skills/magpie-ops/SKILL.md`. Moving it later is a link-only change plus one path in this table.

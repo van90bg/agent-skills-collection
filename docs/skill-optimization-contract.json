@@ -29,8 +29,8 @@
     },
     "debate": {
       "owner": "source-repo",
-      "source": "skills/debate/SKILL.md",
-      "descriptionMustContain": ["OpenCode Task", "debate-paseo", "council-mode"],
+      "source": "archive/debate/SKILL.md",
+      "descriptionMustContain": ["OpenCode Task", "council-mode"],
       "descriptionMustNotContain": ["through subagents"],
       "exposure": [
         {
@@ -42,15 +42,6 @@
           "descriptionMustContain": ["OpenCode Task"],
           "doc": "The library copy is an independent local copy; only the responsibility description is in the sync contract. agents/model roster is library-owned and ignored here."
         }
-      ]
-    },
-    "debate-paseo": {
-      "owner": "source-repo",
-      "source": "skills/debate-paseo/SKILL.md",
-      "descriptionMustContain": ["Paseo MCP", "council-mode"],
-      "exposure": [
-        {"surface": "library", "type": "symlink", "path": "debate-paseo", "canonical": "skills/debate-paseo"},
-        {"surface": "agents", "type": "symlink", "path": "debate-paseo", "canonical": "skills/debate-paseo"}
       ]
     },
     "deepseek-buff": {

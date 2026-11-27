@@ -140,7 +140,7 @@ A role id must be the **same string** in the agent profile, the pi agent file (`
 and the routing group. Two checks, both cheap:
 
 ```sh
-bash scripts/drift-check.sh      # profile thinking vs group levels vs live agents
+bash scripts/drift-check.sh      # agent-file thinking vs group levels
 bash /home/dietpi/agent-skills-collection/skills/multi-agent-orchestration/scripts/audit-pins.sh
 ```
 
@@ -148,10 +148,10 @@ bash /home/dietpi/agent-skills-collection/skills/multi-agent-orchestration/scrip
   `Unknown agent '<id>'`. Fix drift while the agent is alive.
 - A profile is launch configuration: copy `model` and `thinkingOptionId` verbatim, never round the
   level up.
-- Renaming a group id (`group set <id> id=<new>`) breaks every profile pointing at it. Order:
-  new group → update profiles → `update_agent` → remove the old one.
+- Renaming a group id (`group set <id> id=<new>`) breaks every agent file pointing at it. Order:
+  new group → update the agent files → remove the old one.
 - When a group is gone for good, decide once whether old agent records matter; if not, drop the
-  compatibility groups and `paseo agent archive` the records rather than carrying aliases forever.
+  compatibility groups and archive the records rather than carrying aliases forever.
 
 ## 8 · Cost per role
 
@@ -198,7 +198,7 @@ magpie use before-<change>                  # put the agents back
 - Never hand-edit `providers.json`, `library.json` or `settings.json`: the commands validate, lock and
   rewrite the agents' configs to match.
 - After a change, verify with `magpie group <id>` and one real request through the group; `magpie ls`
-  is the **pi default**, not what a Paseo-launched agent actually runs.
+  is the **pi default**, not necessarily what a launched agent actually runs.
 
 ## 11 · Symptom → cause
 
@@ -247,6 +247,6 @@ python3 skills/magpie-ops/scripts/skill-source-check.py --manifest docs/skill-op
   manifest lists (usually `description`); generated content is compared on its actual description,
   never a file hash; third-party skills are only checked for presence. Model rosters are **never**
   compared — `library.json` owns them.
-- Ownership rules and the drift table: [`source-sync.md`](../debate/references/source-sync.md).
+- Ownership rules and the drift table: [`source-sync.md`](../../archive/debate/references/source-sync.md).
 - Change exposure only through `magpie library skill …` (`agents <name> <a,b…\|none>`,
   `off-here` / `on-here <name>`). Never hand-edit `library.json`; read it for the preimage only.

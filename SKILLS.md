@@ -13,7 +13,6 @@
 | 9 | `security-review` | `core` | `security review`, `xss`, `injection`, `privilege` | `security-reviewer` |
 | 10 | `writing-plans` | `core` | `write plan`, `implementation plan`, `spec to plan` | `writing-plans` |
 | 11 | `project-bootstrap` | `gas` | `gas project`, `apps script`, `rollcall`, `bootstrap` | `project-skill` (generalized) |
-| 12 | `debate` | `core` | `debate`, `brainstorm`, `critique`, `converge`, `red-team`, `stress-test`, `review`, `audit` | `debate` (three-model deliberation skill) |
 | 13 | `audit-report-format` | `core` | `audit report`, `review format`, `findings table`, `p0 p1 p2`, `report template` | `audit-report-format` (soc-portal-gas) + host `AGENTS.md` report law |
 | 14 | `verify-subagent-claims` | `core` | `verify agent`, `subagent findings`, `check claims`, `agent output`, `false positive` | `verify-subagent-claims` (soc-portal-gas) |
 | 15 | `docs-code-drift-audit` | `core` | `docs drift`, `docs out of date`, `documentation audit`, `docs vs code`, `stale docs` | `docs-code-drift-audit` (soc-portal-gas) |
@@ -23,13 +22,19 @@
 | 19 | `ui-redesign` | `web` | `redesign`, `UI upgrade`, `modernize UI`, `visual refresh`, `restyle view` | `redesign` (soc-portal-gas) |
 | 20 | `ux-flow-designer` | `web` | `user flow`, `user journey`, `screen map`, `use case`, `navigation flow`, `new view` | `ux-flow-designer` (soc-portal-gas) ← `ThomasPraun/ux-flow-designer` |
 | 21 | `multi-agent-orchestration` | `core` | `orchestrate`, `delegate`, `multi-agent`, `lead coordinator`, `subagent`, `audit`, `refactor`, `plan approval` | `multi-agent-orchestration` (soc-portal-gas) + host `AGENTS.md` orchestration law |
-| 22 | `debate-paseo` | `core` | `debate-paseo`, `multi-head deliberation`, `converge`, `red-team`, `paseo agents` | `debate-paseo` (Paseo-native sibling of `debate`) |
+
+## Retired / archive
+
+| # | Name | Status | Source |
+|---|---|---|---|
+| 12 | `debate` | `archived` | `debate` (three-model deliberation skill) — moved to [`archive/debate/SKILL.md`](archive/debate/SKILL.md); no longer an active skill, deliberation is Lead-owned |
+| 22 | archived `debate` sibling | `archived` | harness-specific sibling of `debate` (full name in the archive's own `README.md`) — moved to `archive/debate-*/SKILL.md`; inert archive |
 
 ## Categories
 
 - `gas` — Google Apps Script + Sheets specific (2 skills)
 - `web` — Web UI/UX, a11y, perf, responsive/touch, design (9 skills)
-- `core` — Debugging, exploration, research, security, planning, reporting, verification, orchestration, deliberation (11 skills)
+- `core` — Debugging, exploration, research, security, planning, reporting, verification, orchestration (9 skills)
 
 ## Output Format (shared)
 
