@@ -1,37 +1,44 @@
 #!/usr/bin/env bash
-# drift-check.sh — the three surfaces must agree about one role.
+# drift-check.sh — the agent pin must agree with the routing group it names.
 #
 #   bash drift-check.sh
 #
-# Checks, for every role id:
-#   1. the Paseo profile's model is group/<role-id> and that group exists;
-#   2. the profile's thinkingOptionId is offered by the group's `levels`
+# Checks, for every agent file in $PI_CODING_AGENT_DIR/agents:
+#   1. the pinned model is magpie/group/<role-id> and that group exists;
+#   2. the file's `thinking:` is offered by the group's `levels`
 #      (a level outside it is silently sent as the nearest one);
 #   3. the group's primary member supports that level at all
-#      (a group that offers xhigh over a member with only low/high downgrades silently);
-#   4. every LIVE agent (idle/running) that uses a group carries its profile's level.
+#      (a group that offers xhigh over a member with only low/high downgrades silently).
 #
-# Exit 1 on any hard failure. Run after any model, provider or profile change.
+# An empty agents directory is a failure, not a pass: a run that checked no pin proves nothing.
+# Exit 1 on any hard failure, including an unreadable config or an unparseable JSON file.
+# Run after any model, provider or agent-file change.
 
 set -uo pipefail
-PASEO_CONFIG="${PASEO_CONFIG:-$HOME/.paseo/config.json}"
+PI_DIR="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
 MAGPIE_CONFIG="${MAGPIE_CONFIG:-$HOME/.config/magpie/providers.json}"
 
-python3 - "$PASEO_CONFIG" "$MAGPIE_CONFIG" <<'PY'
-import json, os, shutil, subprocess, sys
+python3 - "$PI_DIR" "$MAGPIE_CONFIG" <<'PY'
+import glob, json, os, re, subprocess, sys
 
-paseo_path, magpie_path = sys.argv[1], sys.argv[2]
+pi_dir, magpie_path = sys.argv[1], sys.argv[2]
+agents_dir = os.path.join(pi_dir, "agents")
 fail, warn = [], []
 
 def load(p):
-    try: return json.load(open(p, encoding="utf-8"))
+    try:
+        return json.load(open(p, encoding="utf-8"))
+    except FileNotFoundError:
+        print(f"FAIL  missing file: {p}"); sys.exit(1)
     except Exception as exc:
-        print(f"cannot read {p}: {exc}"); sys.exit(2)
+        print(f"FAIL  cannot parse {p}: {exc}"); sys.exit(1)
+
+agents = sorted(glob.glob(os.path.join(agents_dir, "*.md")))
+if not agents:
+    print(f"FAIL  no agent files under {agents_dir}")
+    sys.exit(1)
 
 groups = {g["id"]: g for g in (load(magpie_path).get("groups") or []) if isinstance(g, dict) and g.get("id")}
-profiles = (load(paseo_path).get("daemon") or {}).get("agentProfiles") or []
-if not profiles:
-    print("no daemon.agentProfiles in the Paseo config"); sys.exit(2)
 
 # member -> levels, straight from the CLI (cached per member)
 level_cache = {}
@@ -48,26 +55,32 @@ def levels_of(member):
     level_cache[member] = lv
     return lv
 
-print(f"{'role':24s} {'profile':7s} {'levels':22s} primary")
-for p in profiles:
-    pid = p.get("id", "?")
-    model = p.get("model") or ""
-    think = p.get("thinkingOptionId")
-    expect = f"magpie/group/{pid}"
+def pin(text, key):
+    m = re.search(rf"^{key}:\s*(\S+)\s*$", text, re.M)
+    return m.group(1) if m else None
+
+print(f"{'role':24s} {'thinking':8s} {'levels':22s} primary")
+checked = 0
+for path in agents:
+    text = open(path, encoding="utf-8").read()
+    gid = pin(text, "name") or os.path.basename(path)[:-3]
+    model = pin(text, "model") or ""
+    think = pin(text, "thinking")
+    expect = f"magpie/group/{gid}"
     if model != expect:
-        fail.append(f"{pid}: profile model is {model!r}, should be {expect!r}")
+        fail.append(f"{gid}: agent model is {model!r}, should be {expect!r}")
         continue
-    g = groups.get(pid)
+    g = groups.get(gid)
     if not g:
-        fail.append(f"{pid}: no routing group group/{pid}")
+        fail.append(f"{gid}: no routing group group/{gid}")
         continue
-    levels = g.get("levels") or []
+    levels = [str(x) for x in (g.get("levels") or [])]
     if levels and think and think not in levels:
-        fail.append(f"{pid}: profile thinking={think} but the group offers only {','.join(levels)}")
+        fail.append(f"{gid}: agent thinking={think} but the group offers only {','.join(levels)}")
     primary = next((m for m in (g.get("members") or []) if isinstance(m, str) and not m.startswith("group/") and "*" not in m), None)
     note = ""
     if primary and think:
-        base = primary.split(":")[0] if ":free" not in primary else primary
+        base = primary
         pinned = None
         tail = primary.rsplit(":", 1)[-1]
         if tail in ("none","minimal","low","medium","high","xhigh","max"): pinned = tail
@@ -75,43 +88,22 @@ for p in profiles:
         if pinned:
             note = f"{primary} (pinned {pinned})"
             if pinned != think:
-                warn.append(f"{pid}: primary pinned :{pinned} overrides profile thinking={think}")
+                warn.append(f"{gid}: primary pinned :{pinned} overrides agent thinking={think}")
         elif lv and think not in lv:
             near = lv[-1] if lv else "?"
-            warn.append(f"{pid}: primary {base} has {','.join(lv)}; thinking={think} is sent as {near}")
+            warn.append(f"{gid}: primary {base} has {','.join(lv)}; thinking={think} is sent as {near}")
             note = f"{base} ({','.join(lv)}) -> {think} becomes {near}"
         else:
             note = f"{base}" + (f" ({','.join(lv)})" if lv else "")
-    print(f"{pid:24s} {str(think):7s} {','.join(levels) or '(every)':22s} {note}")
-
-# 4. live agents
-agents = []
-if shutil.which("paseo"):
-    try:
-        out = subprocess.run(["paseo", "ls", "--json"], capture_output=True, text=True, timeout=60).stdout
-        agents = json.loads(out or "[]")
-    except Exception as exc:
-        warn.append(f"could not read paseo agents: {exc}")
-
-by_id = {p["id"]: p for p in profiles}
-live = 0
-for a in agents:
-    model = (a.get("provider") or "").partition("/")[2]
-    if not model.startswith("magpie/group/"):
-        continue
-    gid = model.split("/")[-1]
-    prof = by_id.get(gid)
-    if not prof:
-        warn.append(f"agent {a.get('shortId')} uses group/{gid}, which has no profile")
-        continue
-    live += 1
-    if a.get("thinking") and a["thinking"] != prof.get("thinkingOptionId"):
-        fail.append(f"agent {a.get('shortId')} ({a.get('status')}) runs {gid} at {a['thinking']}, "
-                    f"profile says {prof.get('thinkingOptionId')}")
+    print(f"{gid:24s} {str(think):8s} {','.join(levels) or '(every)':22s} {note}")
+    checked += 1
 
 for w in warn: print(f"WARN  {w}")
 for f in fail: print(f"FAIL  {f}")
-print(f"\n{len(profiles)} profiles, {len(groups)} groups, {live} live agents through a group"
+if not checked:
+    print("\nFAIL  no agent pin could be checked — the gate is red, not green")
+    sys.exit(1)
+print(f"\n{checked} agents, {len(groups)} groups"
       + (f" — {len(fail)} failure(s), {len(warn)} warning(s)" if fail or warn else " — all agree"))
 sys.exit(1 if fail else 0)
 PY

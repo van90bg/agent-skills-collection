@@ -1,25 +1,29 @@
 #!/usr/bin/env bash
-# audit-pins.sh — verify every hard-coded model/provider pin the orchestration
-# pipeline depends on, against the providers that are actually serving right now.
+# audit-pins.sh — verify every hard-coded model pin the orchestration pipeline
+# depends on, against the models that are actually served right now.
 #
 # Checks:
-#   1. Paseo daemon.agentProfiles  -> provider enabled + model id exists + thinking level supported
-#                                    + the model is the role's own routing group (group/<role-id>)
-#   2. Pi agent files (~/.pi/agent/agents/*.md) -> same two checks
-#   3. Cross-surface thinking      -> profile thinkingOptionId == agent file `thinking:`
-#   4. Cross-surface coverage      -> every profile id has a pi agent twin
-#   5. --probe                     -> ask each group member whether it answers, and check what it
-#                                     *really* serves (an id can lie: autoclaw/zai_auto serves
-#                                     deepseek/deepseek-v4-flash-vision-exp).
+#   1. Pi agent files (<PI_CODING_AGENT_DIR>/agents/*.md)
+#                                -> the pinned model is served by the router catalogue,
+#                                   it is the role's own routing group (group/<role-id>),
+#                                   its `thinking:` is offered by that group's `levels`, and
+#                                   the id is listed in <PI_CODING_AGENT_DIR>/models.json
+#   2. --probe                  -> ask each group member whether it answers, and check what it
+#                                  *really* serves (an id can lie: autoclaw/zai_auto serves
+#                                  deepseek/deepseek-v4-flash-vision-exp).
 #
-#                                     The gateway echoes the requested alias back in the response
-#                                     `model` field, so the response body cannot reveal the upstream
-#                                     family. The usage ledger can: it records `served` per call.
-#                                     So the family check reads $MAGPIE_USAGE (default
-#                                     ~/.config/magpie/usage.jsonl) and compares the true upstream id.
-#                                     A deliberate exception is declared in
-#                                     ~/.config/magpie/audit-pins.exceptions, one line per member:
-#                                       group/se-coder autoclaw/zai_auto -> deepseek
+#                                  The gateway echoes the requested alias back in the response
+#                                  `model` field, so the response body cannot reveal the upstream
+#                                  family. The usage ledger can: it records `served` per call.
+#                                  So the family check reads $MAGPIE_USAGE (default
+#                                  ~/.config/magpie/usage.jsonl) and compares the true upstream id.
+#                                  A deliberate exception is declared in
+#                                  ~/.config/magpie/audit-pins.exceptions, one line per member:
+#                                    group/se-coder autoclaw/zai_auto -> deepseek
+#
+# Catalogue source: when MAGPIE_CATALOGUE names a saved `/models` payload (`{"data": [...]}`)
+# the file is read and no socket is opened — that is the offline mode. Only when the variable
+# is empty does the script fetch `<magpie baseUrl>/models` from the router.
 #
 # Usage:
 #   audit-pins.sh                 structural checks only (fast, no tokens)
@@ -27,7 +31,7 @@
 #   audit-pins.sh --probe-all     probe every member (costs one tiny request per member)
 #
 # Exit 0 = every pin resolves. Exit 1 = at least one pin is dead (delegation will 404).
-# Run it after any model/provider change in the Paseo UI or the magpie router.
+# Run it after any model/provider/agent-file change.
 
 set -uo pipefail
 
@@ -40,14 +44,15 @@ import sys
 import urllib.request
 
 PI_DIR = os.environ.get("PI_CODING_AGENT_DIR", os.path.expanduser("~/.pi/agent"))
-PASEO_CONFIG = os.environ.get("PASEO_CONFIG", os.path.expanduser("~/.paseo/config.json"))
 MAGPIE_CONFIG = os.environ.get(
     "MAGPIE_CONFIG", os.path.expanduser("~/.config/magpie/providers.json")
 )
+MAGPIE_CATALOGUE = os.environ.get("MAGPIE_CATALOGUE", "").strip()
 ARGS = set(sys.argv[1:])
 PROBE_ALL = "--probe-all" in ARGS
 PROBE = PROBE_ALL or "--probe" in ARGS
 
+# FAIL = a pin is dead, NA = nothing to verify for that entry.
 problems: list[str] = []
 notes: list[str] = []
 warnings: list[str] = []
@@ -60,26 +65,53 @@ def load(path):
     except FileNotFoundError:
         problems.append(f"missing file: {path}")
         return {}
+    except json.JSONDecodeError as exc:
+        problems.append(f"cannot parse {path}: {exc}")
+        return {}
 
 
 def router_catalogue():
-    models_json = load(os.path.join(PI_DIR, "models.json"))
-    providers = models_json.get("providers", {})
-    magpie = providers.get("magpie")
-    if not magpie:
-        problems.append(f"{PI_DIR}/models.json has no 'magpie' provider — cannot resolve baseUrl")
-        return {}
-    base = magpie.get("baseUrl", "").rstrip("/")
-    try:
-        with urllib.request.urlopen(f"{base}/models", timeout=15) as resp:
-            payload = json.load(resp)
-    except Exception as exc:  # noqa: BLE001
-        problems.append(f"cannot read {base}/models: {exc}")
-        return {}
+    """The model catalogue: MAGPIE_CATALOGUE file first (offline), HTTP only when it is empty."""
+    if MAGPIE_CATALOGUE:
+        payload = load(MAGPIE_CATALOGUE)
+        if not payload:
+            problems.append(
+                f"{MAGPIE_CATALOGUE}: no catalogue data — the pins cannot be verified offline"
+            )
+            return {}
+    else:
+        models_json = load(os.path.join(PI_DIR, "models.json"))
+        providers = models_json.get("providers", {})
+        magpie = providers.get("magpie")
+        if not magpie:
+            problems.append(f"{PI_DIR}/models.json has no 'magpie' provider — cannot resolve baseUrl")
+            return {}
+        base = magpie.get("baseUrl", "").rstrip("/")
+        try:
+            with urllib.request.urlopen(f"{base}/models", timeout=15) as resp:
+                payload = json.load(resp)
+        except Exception as exc:  # noqa: BLE001
+            problems.append(f"cannot read {base}/models: {exc}")
+            return {}
     cat = {}
     for m in payload.get("data", []):
-        cat[m["id"]] = m
+        if isinstance(m, dict) and m.get("id"):
+            cat[m["id"]] = m
+    if not cat:
+        problems.append(
+            f"catalogue has no model entries ({MAGPIE_CATALOGUE or os.path.join(PI_DIR, 'models.json')})"
+        )
     return cat
+
+
+def routing_groups():
+    """Role id -> its routing group, so the thinking level can be checked against `levels`."""
+    conf = load(MAGPIE_CONFIG)
+    return {
+        g.get("id"): g
+        for g in (conf.get("groups") or [])
+        if isinstance(g, dict) and g.get("id")
+    }
 
 
 def router_base():
@@ -215,10 +247,8 @@ def probe_member(model: str):
     return payload.get("model"), None
 
 
-def probe_groups(cat):
+def probe_groups(cat, groups):
     """Compare each role group's member ids with the model the router really served."""
-    conf = load(MAGPIE_CONFIG)
-    groups = {g.get("id"): g for g in (conf.get("groups") or []) if isinstance(g, dict)}
     role_groups = [gid for gid in groups if f"group/{gid}" in cat]
     if not role_groups:
         problems.append(f"{MAGPIE_CONFIG}: no routing groups found to probe")
@@ -291,49 +321,14 @@ def check_model(cat, model_id, where, thinking=None):
 
 
 cat = router_catalogue()
+groups = routing_groups()
 if not cat:
     print("\n".join(problems) or "router unreachable")
     sys.exit(1)
 if PROBE:
-    probe_groups(cat)
+    probe_groups(cat, groups)
 
-# 1. Paseo profiles
-paseo = load(PASEO_CONFIG)
-daemon = paseo.get("daemon", {})
-providers_enabled = {
-    name: cfg.get("enabled", True)
-    for name, cfg in (paseo.get("agents", {}).get("providers") or {}).items()
-}
-profiles = daemon.get("agentProfiles") or []
-if not profiles:
-    problems.append(f"{PASEO_CONFIG}: no daemon.agentProfiles — the skill's role ids cannot be launched")
-for p in profiles:
-    pid = p.get("id", "?")
-    provider = p.get("provider")
-    model = p.get("model")
-    where = f"paseo profile '{pid}'"
-    if provider and providers_enabled.get(provider) is False:
-        problems.append(f"{where}: provider '{provider}' is disabled in the Paseo config")
-    if not model:
-        notes.append(f"{where}: no model pinned — the child inherits the caller's model")
-        continue
-    # pi's magpie models are addressed as magpie/<router id>; anything else is not ours to verify
-    if not model.startswith("magpie/"):
-        notes.append(
-            f"{where}: provider '{provider}' model '{model}' — not a magpie pin, skipped"
-        )
-        continue
-    router_id = model.split("/", 1)[1]
-    check_model(cat, router_id, where, p.get("thinkingOptionId"))
-    # convention: a role's model is its own routing group, so policy lives in one place
-    expected = f"group/{pid}"
-    if router_id != expected:
-        problems.append(
-            f"{where}: model '{router_id}' should be '{expected}' "
-            f"(one routing group per role id — see SKILL.md §5)"
-        )
-
-# 2. Pi agent files
+# Pi agent files: the only launch surface left.
 agent_files = sorted(glob.glob(os.path.join(PI_DIR, "agents", "*.md")))
 if not agent_files:
     problems.append(f"{PI_DIR}/agents has no *.md agent files — the subagent tool has nothing to launch")
@@ -355,60 +350,37 @@ for path in agent_files:
         notes.append(f"pi agent '{label}': model '{model}' — not a magpie pin, skipped")
         continue
     router_id = model.split("/", 1)[1]
-    check_model(cat, router_id, f"pi agent '{label}'")
+    where = f"pi agent '{label}'"
+    # convention: a role's model is its own routing group, so policy lives in one place
+    expected = f"group/{label}"
+    if router_id.startswith("group/") and router_id not in cat:
+        problems.append(f"{where}: no routing group {router_id}")
+    else:
+        check_model(cat, router_id, where)
     if router_id not in pi_magpie_models:
         problems.append(
-            f"pi agent '{label}': model '{router_id}' is missing from {PI_DIR}/models.json"
+            f"{where}: model '{router_id}' is missing from {PI_DIR}/models.json"
         )
-    expected = f"group/{label}"
     if router_id != expected:
         problems.append(
-            f"pi agent '{label}': model '{router_id}' should be '{expected}' "
+            f"{where}: model '{router_id}' should be '{expected}' "
             f"(one routing group per role id — see SKILL.md §5)"
         )
-
-# 3. Cross-surface thinking drift: the profile's thinkingOptionId must equal the
-#    agent file's `thinking:` line, or the same role reasons differently depending
-#    on which launcher started it.
-agent_thinking = {}
-for path in agent_files:
-    text = open(path, encoding="utf-8").read()
-    name = re.search(r"^name:\s*(\S+)\s*$", text, re.M)
+    # the group's `levels` is what agents are offered; a level outside it is sent as the nearest
+    group = groups.get(label) or groups.get(router_id.removeprefix("group/")) or {}
+    levels = [str(x) for x in (group.get("levels") or [])]
     lvl = re.search(r"^thinking:\s*(\S+)\s*$", text, re.M)
-    if name:
-        agent_thinking[name.group(1)] = lvl.group(1) if lvl else None
-for p in profiles:
-    pid = p.get("id")
-    profile_level = p.get("thinkingOptionId")
-    file_level = agent_thinking.get(pid)
-    if pid not in agent_thinking:
-        continue
-    if profile_level and not file_level:
+    thinking = lvl.group(1) if lvl else None
+    if thinking and levels and thinking not in levels:
         problems.append(
-            f"'{pid}': profile pins thinkingOptionId={profile_level} but the agent file has no "
-            f"`thinking:` line — the Pi path would run at the caller's level"
+            f"'{label}': model supports {','.join(levels)} but pin says {thinking} "
+            f"(levels: {', '.join(levels)})"
         )
-    elif file_level and profile_level and profile_level != file_level:
-        problems.append(
-            f"'{pid}': profile thinkingOptionId={profile_level} but agent file thinking={file_level} — "
-            f"the role reasons differently depending on the launcher"
-        )
-
-# 4. Cross-surface id coverage: every Paseo profile should have a pi agent twin
-pi_names = {
-    re.search(r"^name:\s*(\S+)\s*$", open(f, encoding="utf-8").read(), re.M).group(1)
-    for f in agent_files
-    if re.search(r"^name:\s*(\S+)\s*$", open(f, encoding="utf-8").read(), re.M)
-}
-for p in profiles:
-    pid = p.get("id")
-    if pid and pid not in pi_names and pid != "lead-coordinator":
-        problems.append(
-            f"paseo profile '{pid}' has no pi agent twin — the subagent fallback cannot launch it"
-        )
+    elif thinking and not levels and router_id in cat:
+        check_model(cat, router_id, where, thinking)
 
 for n in notes:
-    print(f"NOTE  {n}")
+    print(f"NA    {n}")
 for w in warnings:
     print(f"WARN  {w}")
 for p in problems:
@@ -417,7 +389,7 @@ if problems:
     print(f"\n{len(problems)} problem(s) — delegation will fail or route to the wrong family.")
     sys.exit(1)
 print(
-    f"OK    {len(profiles)} paseo profiles, {len(agent_files)} pi agents, {len(cat)} router models"
+    f"OK    {len(agent_files)} pi agents, {len(cat)} router models"
     + (f", {len(warnings)} warning(s)" if warnings else "")
     + " — all pins resolve."
 )
