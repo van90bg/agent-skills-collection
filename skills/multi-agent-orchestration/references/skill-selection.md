@@ -4,20 +4,26 @@ Two questions decide which skill answers a request. Ask them in this order, beca
 fact about the session and the second is a fact about the work.
 
 1. **Which runtime is this session?** A skill that needs `Task` cannot run in a session that exposes only
-   Paseo MCP tools, and the reverse. The harness name proves nothing; the tool schema does.
+   a different harness's tools, and the reverse. The harness name proves nothing; the tool schema does.
 2. **What is the artefact?** A diff review, an implementation, and a report format are three different
    deliverables that look like the same request ("review this").
 
 Related skills keep their own content. This page is the selector, not a re-implementation: it names the
 owner and stops.
 
-## 1. Deliberation and council — pick by capability
+## 1. Review & deliberation — Lead-owned, no separate skill
+
+**Review and deliberation are driven by the Lead with `subagent`; there is no separate debate skill, and
+OpenCode no longer carries one either.** The `debate` skill and its harness-specific sibling were archived
+to `archive/debate/` and `archive/debate-*/`; neither is a routing target any more. The full law lives in
+the core §4 (the Lead chooses the roster, one `task` per reviewer, genuinely different questions when more
+than one runs, verbatim packet, no round cap — stop when no new evidence remains, no voting, adjudication on
+measured evidence, `## Review` receipt).
 
 | If the session exposes… | Use | Its mechanism | Do not use |
 |---|---|---|---|
-| OpenCode `Task` (per-call `model` override) | `debate` (`skills/debate/SKILL.md`) | one `Task` per head with `agent: debate-head`, three providers when possible, sequential | Paseo `create_agent`, Pi `subagent` |
-| Paseo MCP agent tools (`create_agent`, `send_agent_prompt`, `get_agent_activity`, `finish_agent`) | `debate-paseo` (`skills/debate-paseo/SKILL.md`) | labeled Paseo agents, finish notifications, chair collects and judges | OpenCode `Task`, Pi `subagent` |
-| Pi `subagent` (and no per-head deliberation skill of its own) | the installed `council-mode` skill | parent-supervised advisor council: parent picks the roster, relays curated claims, writes the memo | `debate` or `debate-paseo` |
+| Pi `subagent` | the roster `reviewer-1..3` + `se-reviewer`, chosen by the Lead (1..N) | one `subagent` per role, read-only, same verbatim packet, verdict on re-measurable evidence | OpenCode `Task`; a debate skill |
+| OpenCode `Task` (per-call `model` override) | the same roster, one `Task` per role | per-call `model` override, sequential, same packet | re-creating a debate head agent or reinstalling a debate skill |
 
 `council-mode` ships with the installed `pi-subagents` npm package, not with this collection. Read it
 where it is installed rather than copying it here:
@@ -28,14 +34,14 @@ sed -n '1,40p' /root/.pi/agent/npm/node_modules/pi-subagents/skills/council-mode
 
 Rules that follow from the table:
 
-- **Capability first.** A session with only Pi `subagent` routes to `council-mode`; it must not be told to
-  call OpenCode `Task` or Paseo `create_agent`, because those tools are not in its schema.
+- **Capability first.** A session with only Pi `subagent` drives the panel with `subagent`; it must not be
+  told to call OpenCode `Task`, because that tool is not in its schema.
 - **Never rewrite the npm skill.** Council's roster policy, memo shape and `/council` entry point are
   owned by that package. This collection only points at it.
-- **Three heads is a debate property, not a council property.** Do not carry `debate`'s cap-3 rule into
-  council, and do not carry council's supervisor-memo shape back into `debate`.
-- Debate mode, red-team mode and audit mode are modes of one deliberation skill; none of them is a
-  separate routing target.
+- **Roster size is this collection's policy, not council's.** Do not carry a fixed three-head roster into
+  `council`, and do not carry council's supervisor-memo shape back into the review roster.
+- Review mode and verdict mode are two modes of the same `reviewer-N` role; neither is a separate routing
+  target.
 
 ## 2. Review, implementation, report — three owners
 
@@ -83,7 +89,7 @@ manifest (`docs/skill-optimization-contract.json`, `owner: third-party`), not an
 ## 4. Where the boundary is recorded
 
 - Ownership and field-sync contract: [`docs/skill-optimization-contract.json`](../../../docs/skill-optimization-contract.json)
-  and the sync rules in [`../../debate/references/source-sync.md`](../../debate/references/source-sync.md).
+  and the sync rules in [`../../../archive/debate/references/source-sync.md`](../../../archive/debate/references/source-sync.md).
 - Drift check for the surfaces described here:
   `python3 skills/magpie-ops/scripts/skill-source-check.py --manifest docs/skill-optimization-contract.json`
   (query-only; it never mutates an exposure).

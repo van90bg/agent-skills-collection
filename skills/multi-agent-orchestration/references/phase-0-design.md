@@ -8,10 +8,10 @@
 
 | Trigger | Phase 0? | Why |
 |---|---|---|
-| Tier 2: auth, config, idempotency, settings, `.github/workflows/`, `package.json` | yes | A wrong requirement on a critical path costs a full re-run of the strict pipeline |
+| `critical`: auth, config, idempotency, settings, `.github/workflows/`, `package.json`, data or permission migration | yes | A wrong requirement on a critical path costs a full re-run of the strict pipeline |
 | A feature the repo does not have yet | yes | Nothing measured exists to anchor the requirement on |
 | A vague request: no acceptance example, no target file, or two readings of one sentence | yes | A guess produces a plan that passes its own gate and misses the goal |
-| Tier 0 or Tier 1 with a concrete request (docs-only, UI/CSS, localized bugfix) | no | The plan gate plus the approval stop already catch a wrong reading |
+| `read-only` or `standard` with a concrete request (docs-only, UI/CSS, localized bugfix) | no | The plan gate plus the approval stop already catch a wrong reading |
 
 When a trigger is arguable, treat it as yes: one clarifying round is cheaper than one wrong plan.
 
@@ -30,7 +30,8 @@ When a trigger is arguable, treat it as yes: one clarifying round is cheaper tha
    trade-off, blast radius, and a recommendation with the reason. The user picks; only then is a plan
    document written.
 5. **Size the work.** A small change gets a short plan (a few `REQ`/`AC` pairs); a project gets the full
-   contract. Sizing reuses the existing tiers — Tier 0/1 lean, Tier 2 strict — never a new scale.
+   contract. Sizing reuses the existing tiers — `read-only` needs no plan, `standard` lean, `critical`
+   strict — never a new scale.
 6. **Sweep the open questions into three baskets** before Phase 1 starts.
 
 ## The three baskets

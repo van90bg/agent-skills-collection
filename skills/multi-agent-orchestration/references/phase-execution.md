@@ -6,8 +6,10 @@
 
 ## Risk tiers
 
-Risk tiers, their triggers and the reviewer context budget are defined in the core §2 (`Risk Tiers`). A
-coder never self-reports its tier: `scripts/blast-radius.sh` computes it from the actual diff.
+Risk tiers (`read-only`, `standard`, `critical`), their triggers and the reviewer context budget are defined
+in the core §2 (`Risk Tiers`). The Lead decides the tier from consequence × scope;
+`scripts/blast-radius.sh` is a supplementary signal, never the decider. A coder never self-reports its tier,
+and a self-assigned label is never evidence of `standard`.
 
 ## Phase detail
 
@@ -47,12 +49,44 @@ coder never self-reports its tier: `scripts/blast-radius.sh` computes it from th
    proof (`probeStatus: passed | failed | not-run`) without trusting the coder's report, and run the repo's
    full test suite and gate chain listed in `AGENTS.md`; report every non-passing `AC` or gate failure
    through the four-part evidence contract (§3).
-4. **Phase 4 — Independent Review (`se-reviewer`, read-only):**
-   - **Context-Slimming (Diff-First):** Provide `git diff -U3`, host test evidence, `AC1..ACn` probe
-     matrices, and `blast-radius` metadata. Do not reload entire repo documentation.
-   - For Tier 1: Focus on diff correctness, `REQ`/`Delta`/`AC` fidelity, edge cases, and test assertions.
-   - For Tier 2: Perform deep adversarial audit on permission bypasses, state mutations, and concurrency.
-   - Recommend an explicit disposition for each finding (`F1..Fn`): `fix-code`, `revise-spec`, or `reject`.
+4. **Phase 4 — Review (`reviewer-1..3` + `se-reviewer`, roster chosen by the Lead, read-only):**
+   - **Who assigns the work: the Lead.** `reviewer-1..3` and `se-reviewer` are general-purpose reviewers
+     with identical duties — no fixed viewpoints and no mandatory three. Each reviewer receives its own
+     `task` naming the duty, the scope and the exact question; a reviewer never picks its own work and
+     asks back in one line when the `task` is missing.
+   - **Roster by tier** (core §2, `Risk Tiers`): `read-only` ⇒ no review; `standard` ⇒ **one** reviewer
+     (`reviewer-1..3` or `se-reviewer`, which is never mandatory) when logic/impact warrants it;
+     `critical` ⇒ **≥2** from the roster, at least one from a model family different from the
+     writer/planner, with the **AC-fidelity duty assigned explicitly** to one reviewer.
+   - **When more than one reviewer runs, the questions must be genuinely different** — never the same
+     question re-worded. That is the anti-correlation law, and it replaces the old viewpoint labels.
+   - **Model assignment belongs to the Lead:** `group/reviewer-1|2|3` are set by the Lead with
+     `magpie group set reviewer-N models=…` — the strongest model still holding quota, at least two
+     reviewers in different families (outside the writer/planner's family when the review is `critical`).
+     The served model goes into the `## Review` receipt, and an exhausted reviewer is reassigned, never
+     silently dropped back into the planner's family.
+   - **Input (Context-Slimming, Diff-First):** the same verbatim `git diff -U3`, host test evidence,
+     `AC1..ACn` probe matrices, `blast-radius` metadata and evidence packet for every reviewer in a round.
+     Do not reload entire repo documentation.
+   - **Output (reviewer mode):** `F1..Fn`, each finding carrying severity (`P0`/`P1`/`P2`), `file:line`, what
+     it is, why it matters and the proposed disposition (`fix-code`/`revise-spec`/`reject`), plus the
+     mandatory closing coverage declaration `Phạm vi đã đọc: …` and `Không kiểm: …` (`Không kiểm: không`
+     when nothing was missed). There is **no tool-call ceiling** — depth follows the assigned duty; no full
+     gate suite, no file edits. The Lead judges complete vs. incomplete from the declared coverage, so a
+     review that under-declares its coverage loses the findings it never declared.
+   - **`se-reviewer` is one option in the roster, not a mandatory role:** when the Lead dispatches it, it
+     owns the contract/AC view, merges the other reviewers' findings into one decision per finding
+     (`fix-code`/`revise-spec`/`reject`) and hands the Lead `adopt|reject|escalate`. `reviewer-N` recommends;
+     it never disposes.
+   - **Deliberation is inside the review, not a stage:** a second round happens only for new evidence or a
+     real disagreement, **there is no round cap**, and deliberation stops when no new evidence remains. The
+     one relief valve: the same class of finding recurring a second time ⇒ escalate to the user. **No
+     voting** — the Lead adjudicates on evidence (command + exit code, verbatim excerpt, `file:line`) and
+     records the outcome in the `## Review` receipt: roster · the duty given to each reviewer · the model
+     actually served · deliberation `có/không` (+ rounds) · each verdict · dispositions · one
+     `rejected: <F-id> | lý do | file:line phản ví dụ` line per rejected finding.
+   - For `standard`: Focus on diff correctness, `REQ`/`Delta`/`AC` fidelity, edge cases, and test assertions.
+   - For `critical`: Perform deep adversarial audit on permission bypasses, state mutations, and concurrency.
 5. **Phase 5 — Docs & Release (`se-documenter`):** take live numbers from the repo's single stats source
    instead of retyping them; update the progress log and docs in the same commit; bump SemVer per the
    repo's rule; keep 1 task = 1 commit = 1 push.
@@ -67,19 +101,18 @@ coder never self-reports its tier: `scripts/blast-radius.sh` computes it from th
   machine check `npm run check:plan -- <file>` must print `PLAN-PASS`.
 - **Working branch:** `dev` (build and deploy from `dev`; `main` only accepts PRs).
 - **Docs to sync in the same commit:** `PROGRESS.md` + `README.md` + `SPECIFICATION.md` + `AGENTS.md`.
-- **Role surfaces present:** 10 Paseo `daemon.agentProfiles` and 10 Pi agent files sharing one role-id set;
-  OpenCode declares only `debate-head`, so OpenCode falls back to Model 3.
-- **Skill discovery is per harness, and the copies drift.** Paseo installs `/paseo`, `/paseo-handoff`,
-  `/paseo-committee` and `/paseo-advisor` into each harness's own skill directory and refreshes them when
-  the daemon starts — never patch those files by hand. This policy and `debate-paseo` live in the
-  `agent-skills-collection` repo and are symlinked into `~/.agents/skills/`, which is where Pi looks;
+- **Role surfaces present:** 10 Pi agent files sharing one role-id set;
+  OpenCode declares only the debate head role, so OpenCode falls back to Model 3.
+- **Skill discovery is per harness, and the copies drift.** Each harness installs its own skill set into its
+  own directory and refreshes it on its own schedule — never patch those files by hand. This policy lives
+  in the `agent-skills-collection` repo and is symlinked into `~/.agents/skills/`, which is where Pi looks;
   OpenCode is configured to read `~/.config/opencode/skills/`. Check the inventory per harness instead of
   assuming the skill is visible everywhere.
-- **Read-only drift measured per profile:** the debate heads and the Lead Coordinator run with
+- **Read-only drift measured per role:** the debate heads and the Lead Coordinator run with
   `modeId: build` / `full-access`, so they *can* write. The no-edit suffix in the prompt is the only
   guard — keep it in every analysis-only delegation.
 - **Hardware:** Intel Pentium Silver J5005 (4 cores, 15 GB RAM) shared with the self-hosted `dietpi-dev`
   CI runner — the reason the sequential-by-default rule is strict (parallel exception B requires the CI runner to be idle).
-- **Delegation paths, cheapest first:** (1) Paseo `create_agent` — real model diversity per phase; (2) the
-  Pi `subagent` extension — same model, isolated context, still a separate process; (3) Model 3 in one
-  session. Pick (1) when independence matters (Phase 4 review, debate heads), (3) only for small work.
+- **Delegation paths, cheapest first:** (1) the Pi `subagent` extension — isolated context, still a
+  separate process; (2) Model 3 in one session. Pick (1) when independence matters (Phase 4 review, debate
+  heads), (2) only for small work.

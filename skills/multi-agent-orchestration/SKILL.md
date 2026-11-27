@@ -1,10 +1,10 @@
 ---
 name: multi-agent-orchestration
-description: Orchestration policy for multi-agent (Enterprise Ops) work and evidence adjudication — Lead Coordinator, a five-phase pipeline with an independent plan audit and a mandatory approval gate, sequential-by-default scheduling with a measured, bounded parallel exception for read-only phases, evidence-first findings (4 parts), four-class bug triage, two-head debate, and capability-based adapters for Pi subagents / Paseo / OpenCode / Antigravity. The core keeps ownership, authorization, approval and evidence; phase, runtime and recovery detail live in references/. Use when taking the Lead Coordinator role, delegating to subagents, or running a large audit/refactor that needs a plan gate.
+description: Orchestration policy for multi-agent (Enterprise Ops) work and evidence adjudication — Lead Coordinator, a five-phase pipeline with an independent plan audit and a mandatory approval gate, sequential-by-default scheduling with a measured, bounded parallel exception for read-only phases, evidence-first findings (4 parts), four-class bug triage, a Lead-chosen read-only reviewer roster (`reviewer-1..3` + `se-reviewer`: general-purpose reviewers assigned per run, no fixed viewpoints, no mandatory three) with Lead-owned review and deliberation inside the review (no separate debate skill, no round/tool-call ceiling — stop when no new evidence arrives), and capability-based adapters for Pi subagents / OpenCode / Antigravity. The core keeps ownership, authorization, approval and evidence; phase, runtime and recovery detail live in references/. Use when taking the Lead Coordinator role, delegating to subagents, or running a large audit/refactor that needs a plan gate.
 license: MIT
 metadata:
   author: van90bg
-  version: "2.4"
+  version: "2.6"
   category: core
   triggers: ["orchestrate", "delegate", "multi-agent", "lead coordinator", "subagent", "audit", "refactor", "plan approval", "blast radius"]
 ---
@@ -29,8 +29,8 @@ metadata:
   numbers quoted in this file are *placeholders* — resolve them from the current repo's `AGENTS.md` and
   `package.json`, not from memory.
 - **The core is harness-agnostic; only the execution layer adapts.** The five phases, the approval gate,
-  the sequential-by-default discipline, the four-part evidence contract, the bug classes and the two-head debate are
-  invariant. Which tools you call to run them is the only thing that changes — see §5, and decide the
+  the sequential-by-default discipline, the four-part evidence contract, the bug classes and the Lead-owned review
+  panel are invariant. Which tools you call to run them is the only thing that changes — see §5, and decide the
   model from the tool schema this session actually exposes, not from the harness's name.
 - **The plan gate is human-in-the-loop.** The trigger threshold follows repo law (typically: ≥3 source
   files touched, or a change to API/UI/flow/metrics, or any P0/P1). When the repo requires a plan first,
@@ -48,46 +48,53 @@ cores, limited RAM (the exact figures belong to machine-level memory, not to thi
      chain, the self-hosted CI runner) **run one agent at a time**.
    - Never run several heavy subagents in parallel: it saturates the cores, times out CDP gates, or lets
      the OOM killer shoot down background processes.
-   - **Parallel exception A — two-head technical debate:** a two-head technical debate is read-only — it spends inference tokens only
-     and no local CPU/RAM, so the two heads may run concurrently.
+   - **Parallel exception A — two read-only reviewers in parallel:** the panel reviewers are read-only —
+     they spend inference tokens only and no local CPU/RAM — so two of them may run concurrently, on the same
+     read-only, inference-bound condition as exception B.
    - **Parallel exception B — at most two read-only phases, only when measured-safe.** The Lead MAY run two concurrent read-only phases (`scout` / `se-planner` / `se-plan-reviewer` / `se-reviewer` / `se-documenter`) when it has measured, in the current run: (i) available RAM >= 4 GB, (ii) tool-wall share of a representative recent run <= 35%, and (iii) no local CI runner or headless/CDP gate is active. These phases are inference-bound, not CPU-bound. Never pair two heavy phases, never pair a heavy phase with the local CI runner, never exceed two concurrent children, and never use this to skip the plan-approval gate. Record the three measurements in the phase receipt; without them the default sequential rule stands. A `scout` evidence dossier MAY be produced concurrently with `se-planner` and then passed to `se-plan-reviewer`, which consumes it instead of re-hunting anchors, and only where neither phase consumes the other's output; the intended pair is `scout` (evidence dossier) alongside `se-planner`.
 3. **Check the model budget before you fan out.** Spend one cheap probe per model you are about to use,
    then dispatch. A phase that dies on a rate limit wastes the turn and — worse — tempts the Lead into
    writing the answer itself, which rule 1 forbids.
    - Free tiers and trial keys hit `429` on a schedule, not on demand. On a quota error: switch model or
      provider once, disclose the substitution, and never retry the same exhausted tier in a loop.
-   - Never let a head "work shorthanded" without saying so in the final report; a synthesised answer that
+   - Never let a reviewer "work shorthanded" without saying so in the final report; a synthesised answer that
      silently drops a phase is worse than a short report that names the gap.
 
 ## 2. The Pipeline — Risk-Tiered Routing, Plan Gate & Context-Slimming
 
 Not every change carries the same blast radius. To prevent pipeline exhaustion on constrained hardware
-while guaranteeing zero regressions on security-critical paths, routing is gated by **machine-computed blast radius**:
+while guaranteeing zero regressions on security-critical paths, the **Lead decides the tier** from
+consequence × scope. `scripts/blast-radius.sh` is a supporting signal, never the decider: a self-assigned
+label is not evidence of `standard`, and an unclear risk raises the tier before any mutation.
 
 ```
                              [Task / Change]
                                     │
                                     ▼
                      ┌─────────────────────────────┐
-                     │   Machine Blast Radius      │
-                     │  (scripts/blast-radius.sh)  │
+                     │  Lead chốt tier:            │
+                     │  hậu quả × phạm vi          │
+                     │  (blast-radius.sh = tín     │
+                     │  hiệu bổ sung, không chốt)  │
                      └──────────────┬──────────────┘
                                     │
           ┌─────────────────────────┼─────────────────────────┐
           ▼                         ▼                         ▼
-   [Tier 0: Docs & Metrics]  [Tier 1: Standard Source]  [Tier 2: Critical & Core]
-   - No code modified        - UI, CSS, single view    - Auth, Config, Workflows,
-   - Fast-track: host gate   - Plan + 1-round audit    - Strict 5-phase pipeline,
-     + documenter only       - Diff-only review          Adversarial review
+       [read-only]               [standard]                [critical]
+   - 0 mutation             - docs, UI/CSS, one view   - Auth, Config, Workflows,
+   - Lead tự chạy, không    - 1 worker tự lo scope/AC    package.json, dữ liệu,
+     trần số lệnh đọc       - Phase 1/1.5 = tuỳ Lead     quyền
+   - báo cáo đủ 4 phần      - review có điều kiện      - Phase 1 + 1.5 bắt buộc,
+                                                        review khác family
 ```
 
-### Risk Tiers (computed by host script, never self-reported by coder)
+### Risk Tiers (decided by the Lead: consequence × scope; the host script is supplementary)
 
 | Tier | Scope / Triggers | Pipeline Path | Reviewer Context |
 |---|---|---|---|
-| **Tier 0: Docs-only** | `*.md`, docs, metrics, logs, 0 executable code modified | **Bypass Phase 1, 1.5 & 4:** Run deterministic verify → Phase 5 documenter | None (Bypassed) |
-| **Tier 1: Standard** | UI views, CSS, localized bugfix, no core/auth/workflow touched | **Lean 5-phase:** Planner (with fail-fast gate) → Plan-Reviewer (1 round) → Coder → Host Test → Reviewer (Diff-only) | Slimmed: `git diff -U3` + test evidence |
-| **Tier 2: Critical** | Touches `Auth`, `Config`, `Idempotency`, `Settings`, `.github/workflows/`, `package.json` | **Full Strict 5-phase:** Full plan audit + isolated worktree coder + full adversarial review | Deep: Diff + source files + security invariants |
+| **read-only** | Audit/diagnosis with 0 mutation, any number of read commands | **No pipeline:** the Lead runs the probes itself and answers with four-part evidence | None (Bypassed) — no panel, no `se-reviewer` |
+| **standard** | Docs, UI/CSS, localized bugfix; no auth/config/workflow, data or permission surface | **Lean:** one worker owns scope + `REQ`/`AC` + verification commands and attaches its own self-test evidence → host test → diff-only review when logic/impact warrants it. Phase 1/1.5 are the Lead's call at this tier | `se-reviewer` is **not mandatory**: the Lead picks **one** reviewer (`reviewer-1..3` or `se-reviewer`) when logic/impact warrants it, on `git diff -U3` + test evidence |
+| **critical** | Touches `Auth`, `Config`, `Idempotency`, `Settings`, `.github/workflows/`, `package.json`; data or permission migration | **Full strict:** Phase 1 planner → Phase 1.5 audit on a DIFFERENT model family → user approves → isolated worktree coder → tester → Lead-chosen review roster | The Lead picks **≥2** from `reviewer-1..3` + `se-reviewer`, at least one from a **different model family** than the writer/planner; the **AC-fidelity duty is assigned explicitly** to one reviewer; diff + source files + security invariants |
 
 ### The Pipeline Structure
 
@@ -111,13 +118,13 @@ Phase 2: Implement (se-coder)
 Phase 3: Test & Quality (se-tester or Host Runner)
                │
                ▼
-Phase 4: Independent Review (se-reviewer, read-only) ← Diff-only (Tier 1) or Deep (Tier 2)
+Phase 4: Review (Lead chọn roster từ reviewer-1..3 + se-reviewer) ← read-only, roster theo tier
                │
                ▼
 Phase 5: Docs & Release (se-documenter)
 ```
 
-**Four rules of the plan gate** (Phase 1.5 is mandatory for Tier 1 & 2):
+**Four rules of the plan gate** (Phase 1.5 is mandatory only for a critical change):
 
 1. **No self-approval.** The planner never approves its own plan; `se-plan-reviewer` does, and it runs
    on a DIFFERENT model family from the planner (independence is the point).
@@ -142,13 +149,14 @@ reviewer's diff-first context budget, the documenter's release duties — lives 
 [`references/phase-execution.md`](references/phase-execution.md). That file may change how a phase is
 executed; it may never relax these invariants:
 
-1. **No code change before the user approves the plan.** Phase 1.5 is mandatory for Tier 1 and 2.
+1. **No code change before the user approves the plan.** Phase 1 and 1.5 are mandatory only for a
+   `critical` change; at `standard` the Lead decides whether an audit round earns its cost.
 2. **The approved `REQ`/`AC` contract is frozen.** No later phase weakens a scenario to obtain a green run.
 3. **Every phase proves its own claim** with the four-part evidence contract in §3 — a later phase never
    inherits a claim it did not see the raw output for.
 4. **A coder that cannot proceed inside the contract escalates (`E1..En`) instead of inventing behavior.**
 5. **One writer per working tree.** Isolation (`worktree`, branch or copy) is the coder's obligation.
-6. **Requirement clarification happens before Phase 1 and the Lead owns it.** For a Tier 2 change, a new
+6. **Requirement clarification happens before Phase 1 and the Lead owns it.** For a `critical` change, a new
    feature, or a vague request, Phase 0 settles the playback, the anti-goals and the chosen approach before a
    plan document exists; `se-planner` receives them and records any remaining gap as an assumption.
 
@@ -178,40 +186,63 @@ A finding from `se-tester` is routed onward only when it is complete.
    - `reject` — false positive or out-of-contract style preference → record the rejection rationale so
      later verification passes do not re-raise the same finding.
 
-## 4. Two-Head Technical Debate
+## 4. Lead-owned review & deliberation (không có skill debate riêng)
 
-Triggered by an irreconcilable tester/coder disagreement, or when a complex architecture decision needs
-to be challenged.
+**There is no `debate` skill and no fixed review panel.** Review is work the Lead assigns to the roster,
+and deliberation is *how* that review is done — not a stage, not a routing target, not a separate skill.
 
-1. **Two opposing heads:**
-   - **Head 1 — Systems & Architecture:** whole-system view, operational feasibility, memory and hardware
-     budget, compatibility with the system contract.
-   - **Head 2 — Adversarial Rebuttal:** attacks the claim, hunts failing edge cases, false-green risks and
-     regressions.
-2. **Identical raw evidence packet** — the Lead sends the *same* verbatim packet (commands, exit codes,
-   logs, `file:line`) to both heads; no subjective framing.
-3. **Independent verdicts** — each head returns exactly one of `FINDING ĐÚNG` (the finding stands) /
-   `FINDING SAI` (the finding is wrong) / `KHÔNG ĐỦ KẾT LUẬN` (insufficient evidence to decide), together
-   with measured proof or a concrete counterexample.
-4. **The Lead adjudicates** on the experimental evidence of both verdicts, never on preference.
+1. **The Lead decides the roster, 1..N.** `reviewer-1..3` and `se-reviewer` are **general-purpose
+   reviewers** with identical duties: there are no canned viewpoints and no mandatory three. The Lead
+   chooses who this run's risk needs, or nobody at a read-only tier, and that choice is not a quality
+   ritual and never replaces the plan gate or the user's approval.
+2. **Duties are assigned per call.** Each reviewer gets its own `task` naming the duty, the scope and the
+   exact question (review the diff, attack the security surface, audit the architecture, verify another
+   reviewer's finding, argue against a design…). When more than one reviewer is dispatched, the questions
+   must be **genuinely different — never the same question re-worded**: that is the anti-correlation law
+   which replaces the old viewpoint labels. A reviewer with no `task` asks back in one line and stops; it
+   never widens its scope.
+3. **One identical verbatim evidence packet** (commands, exit codes, log excerpts, `file:line`) for every
+   reviewer in the same round — no subjective summary, no framing that hints at the answer the Lead wants.
+4. **Deliberation lives inside the review and stops on evidence.** A second round happens only when a
+   reviewer produced new evidence or there is a real disagreement; there is **no cap on the number of
+   rounds**. The single relief valve: **the same class of finding recurring a second time ⇒ escalate to the
+   user** — that is the definition of "no new evidence left", not a budget ceiling.
+5. **No voting; adjudication only on measured evidence** — a command with its exit code, a verbatim
+   excerpt, or a `file:line`. A majority of opinions, preference and seniority are not evidence, and a
+   finding may not be buried without a counterexample anchored in `file:line`.
+6. **Receipt `## Review`** in the phase receipt: roster · the duty given to each reviewer · the model
+   **actually served** to each (from `magpie usage`/run status, not from the recorded chain) · deliberation
+   `có/không` (+ the round count when it ran) · each reviewer's verdict · disposition
+   `adopt|reject|escalate` · and, for every rejected finding, one line
+   `rejected: <F-id> | lý do | file:line phản ví dụ`.
+7. **Forbidden:** using deliberation to replace the plan gate or user approval; silencing a finding
+   without a counterexample; deliberating over a diff that has no evidence packet; treating "three
+   reviewers ran" as a mandatory procedure.
+8. **The Lead owns the model assignment for each reviewer.** `group/reviewer-1|2|3` is the Lead's choice:
+   the **strongest model still holding quota** in the catalogue, with **at least two reviewers in
+   different families** (and in a family different from the writer/planner when the review is `critical`).
+   The Lead assigns with `magpie group set reviewer-N models=…` and records the model **actually served**
+   (from `magpie usage`/the run's status) in the `## Review` receipt. When quota runs out or a model
+   weakens, the Lead reassigns — it never lowers the independence bar and never silently lets a reviewer
+   fall back into the planner's family.
 
 ## 5. Capability-Based Harness Adapters
 
 The core policy (five phases, approval gate, sequential-by-default discipline, four-part evidence, bug
-classes, two-head debate) is **harness-agnostic and invariant**. Only the execution layer adapts.
+classes, Lead-owned deliberation) is **harness-agnostic and invariant**. Only the execution layer adapts.
 
 > **Golden rule:** never call a tool by assumption. An agent may call only the tools that actually exist
 > in the tool schema the current harness exposes to this session.
 >
-> **Match tools by the trailing name, never by the prefix.** The same Paseo tool appears as `create_agent`
-> (Paseo's own agents), `paseo_create_agent` (some providers) or `mcp__paseo__create_agent` (a harness
-> given the Paseo MCP server). Read the schema before the first delegation and use the names you see.
+> **Match tools by the trailing name, never by the prefix.** The same capability appears as `create_agent`
+> (native), as `mcp__server__create_agent` (a harness given an MCP server) or as `vendor_create_agent`
+> (some providers). Read the schema before the first delegation and use the names you see.
 
 ### Capability ladder (pick from the schema, never from the harness name)
 
 | Model | Signal actually observed in the session | Mechanism |
 |---|---|---|
-| **1 — subagent-native** | a tool that creates independent child sessions: Pi `subagent`, Paseo `create_agent`, Antigravity `invoke_subagent` | delegate phases in order; force read-only roles read-only; judge each child's evidence before advancing |
+| **1 — subagent-native** | a tool that creates independent child sessions: Pi `subagent`, Antigravity `invoke_subagent` | delegate phases in order; force read-only roles read-only; judge each child's evidence before advancing |
 | **2 — mode/role switching** | one session that can switch mode or persona, no child creation | switch persona per phase, keep each role's boundary honestly, still stop for approval |
 | **3 — single agent** | neither of the above | the Lead runs every phase itself and must not skip the approval stop |
 
@@ -243,8 +274,8 @@ profile/pin discipline, effort ownership and churn survival are in
 
 ## 6. Progress, Checkpoint & Recovery
 
-> **The clock is only the last safety net; the stop signal is loss of progress or a reached
-> token/tool-call budget, never the number of minutes elapsed.** Machine law `L-G-12`: a progress verdict
+> **The clock is only the last safety net; the stop signal is loss of progress or no new evidence,
+> never the number of minutes elapsed.** Machine law `L-G-12`: a progress verdict
 > must follow *real* progress (the run's process is alive, or an agent event is still flowing) and must
 > **never** use the `pi` process's CPU/IO as the signal — `pi` is quiet while the model generates tokens,
 > so low CPU does not mean a dead agent.
@@ -256,9 +287,10 @@ The invariant contract, which holds on every runtime:
    wait path for ordinary children (installed `pi-subagents` contract, read from its own SKILL.md).
 2. **Keep the latest run id.** `resume` keeps the child's agent, model, tools and transcript, and every
    resume returns a **new** id — always resume the newest one, never the original.
-3. **Resume before relaunch, and cap it.** A `failed` / `killed` / `cancelled` / `timedOut` run is not
-   DONE: resume it (with a condensed handoff if the provider cache window has passed), at most two
-   resumes per phase; the third escalate to the user.
+3. **Resume before relaunch.** A `failed` / `killed` / `cancelled` / `timedOut` run is not DONE: resume
+   it (with a condensed handoff if the provider cache window has passed). Resume is the Lead's call and
+   there is no cap on how many times; every resume returns a new id, so always resume the newest one.
+   **Escalate to the user when one resume repeats the same class of failure a second time.**
 4. **A phase receipt is evidence only when its verdict is not `ACTIVE`**, and a pipeline restart may skip
    a phase only when the receipt says `state=complete` **and** `verdict=DONE` with a matching artefact
    hash.
@@ -284,10 +316,10 @@ script are in [`references/progress-and-recovery.md`](references/progress-and-re
 | 9 | The harness model (1/2/3) was chosen from the tool schema actually exposed, not from the harness name |
 | 10 | Tool names were read from the live schema, including any `mcp__<server>__<tool>` namespacing |
 | 11 | Each model was probed before dispatch, and every quota-driven substitution is disclosed in the report |
-| 12 | Every role id used in a delegation exists on the surface that will launch it (Paseo profile **and** Pi agent file use the same string) |
+| 12 | Every role id used in a delegation exists on the surface that will launch it (the Pi agent file and the `group/<role-id>` routing group use the same string) |
 | 13 | Every `model:` pin names an id the provider actually serves — verified against `/v1/models`, not remembered |
-| 14 | Before declaring a delegation tool missing, the codemode namespace (`ALL_TOOLS` / `searchTools`) and the `paseo` CLI fallback were both checked |
-| 15 | Each role's reasoning level is identical on every launch surface (`thinking:` in the agent file == `thinkingOptionId` in the profile), and the level actually reached the wire (`effort=` in `magpie usage`) |
+| 14 | Before declaring a delegation tool missing, the codemode namespace (`ALL_TOOLS` / `searchTools`) was also checked |
+| 15 | Each role's reasoning level is the one its agent file declares and its group offers (`thinking:` ∈ the group's `levels`), and the level actually reached the wire (`effort=` in `magpie usage`) |
 | 16 | The plan audit ran and closed with 0 open PA0/PA1, and its verdict is written in the plan's `## Thẩm định plan` section |
 | 17 | The plan auditor ran on a model family different from the planner's (`magpie group show se-plan-reviewer` vs `se-planner`) |
 | 18 | Every plan requirement uses `REQ<n>` (`Delta: added\|modified\|removed` + `Verified by`) mapped to continuous `AC1..ACn` (`GIVEN`/`WHEN`/`THEN`/`Example`) |
@@ -296,6 +328,7 @@ script are in [`references/progress-and-recovery.md`](references/progress-and-re
 | 21 | Any deadline/checkpoint/watchdog setting was read from the installed runtime and verified against the run's own `status.json` — not from a remembered default, and not by editing a runtime config |
 | 22 | Every long run carries a steering receipt or a phase receipt before the phase is called done; a receipt counts as evidence only when `verdict != ACTIVE`, and a restart skips only `state=complete` + `verdict=DONE` |
 | 23 | Progress verdicts follow real progress only (process alive or agent event): a failed or timed-out run is never reported DONE, and the `pi` process's CPU/IO is never used as a signal |
+| 24 | The reviewer roster was chosen by the Lead for this run's risk (1..N, no mandatory three), questions given to >1 reviewer were genuinely different, and the model actually served to each reviewer is recorded in the `## Review` receipt |
 
 ## References
 
