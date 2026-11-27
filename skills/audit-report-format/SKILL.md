@@ -1,10 +1,10 @@
 ---
 name: audit-report-format
-description: Canonical output contract for every audit, review, security scan, or post-fix report — TL;DR verdict, severity markers, numbered findings table, rule check, empty state, and grouping for large reports. Use when writing or reviewing any P0/P1/P2 report, or when a report needs to be consistent across agents and PRs.
+description: Canonical output contract for every audit, review, security scan, or post-fix report — TL;DR verdict, severity markers, numbered findings table, rule check, empty state, and grouping for large reports. Use when formatting a P0/P1/P2 report, or when a report needs to be consistent across agents and PRs. Output contract only: it does not open an audit, does not run the review, and does not grant or request delegation — the audit itself belongs to the review/audit skill that produced the findings.
 license: MIT
 metadata:
   author: van90bg
-  version: "1.0"
+  version: "1.1"
   category: core
   triggers: ["audit report", "review format", "findings table", "p0 p1 p2", "report template"]
 ---
@@ -14,6 +14,10 @@ metadata:
 > The reader must know **pass/fail in 10 seconds**, then be able to act on every row. A report without anchors and severity is narration, not an audit.
 
 If the host repo defines its own report law (e.g. an `AGENTS.md` report section), that law wins; this skill is the default and the cross-repo baseline.
+
+**Scope:** this skill is the *output* contract. It does not decide what to review, does not run the
+review, does not open an audit on its own initiative, and does not authorize, request or perform
+delegation. Somebody else's findings enter the table; this skill makes them readable and comparable.
 
 ## 1. Skeleton
 
@@ -140,6 +144,8 @@ One line, only when code changed or the audit invokes project law:
 `references/quick-ref.md` — copy-paste skeleton, severity table, pre/post checklist. Read it when writing a report under time pressure.
 
 ## Related Skills
+
+- `../multi-agent-orchestration/references/skill-selection.md` — which skill owns the review that produces the rows vs. this skill, which only owns the shape of the report.
 
 - `../verify-subagent-claims/SKILL.md` — turn agent output into evidence-backed rows.
 - `../webapp-ui-ux-audit/SKILL.md` — the audit that produces these rows.
