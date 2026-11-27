@@ -1,15 +1,23 @@
 ---
 name: debate
-description: Three-model deliberation through subagents — consensus debate (default), adversarial red-team (--redteam), two-phase code audit (--audit). Sequential, cap 3, lean for low-RAM and free quotas. Use for debate, brainstorm, critique, converge, red-team, stress-test, review, audit.
+description: Three-model deliberation in an OpenCode session, driven only through the OpenCode Task tool (one debate-head Task per head, per-call model override) — consensus debate (default), adversarial red-team (--redteam), two-phase code audit (--audit). Sequential, cap 3, lean for low-RAM and free quotas. Not for a Pi session that has only the subagent tool (use the installed council-mode skill). Use for debate, brainstorm, critique, converge, red-team, stress-test, review, audit.
 license: MIT
 metadata:
   author: van90bg
-  version: "1.1"
+  version: "1.1.1"
   category: core
   triggers: ["debate", "brainstorm", "critique", "converge", "red-team", "stress-test", "review", "audit"]
 ---
 
 # Debate — one skill, three modes
+
+**Runtime:** this skill is written for an OpenCode session, where heads are spawned with the `Task` tool
+(`agent: debate-head`, per-call `model:`). If the session has no `Task` tool, this skill cannot run:
+
+- Only the Pi `subagent` tool present → use the installed `council-mode` skill from `pi-subagents`.
+
+A harness name proves nothing about the tools in the schema; check the schema, then pick. The full
+runtime/responsibility matrix is [`../multi-agent-orchestration/references/skill-selection.md`](../multi-agent-orchestration/references/skill-selection.md).
 
 Select mode from invocation:
 - default (`/debate <q>`): consensus debate, converge on agreement.
@@ -178,3 +186,4 @@ Confidence thresholds: Blocker/security always reported; Major ≥70; Minor/Nit 
 - AgentSkills spec: https://opencode.ai/docs/skills
 - Template: `templates/SKILL-TEMPLATE.md` (in this repo)
 - Host repo `AGENTS.md` (if defined): output style override
+- [`references/source-sync.md`](references/source-sync.md) — source/library ownership, version and sync contract

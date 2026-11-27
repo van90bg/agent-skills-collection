@@ -1,16 +1,22 @@
 ---
 name: debate-paseo
-description: Paseo-native multi-head deliberation. Three independent heads, critique rounds, VERDICT/consensus gate, plus red-team and code-audit modes. Sequential by default, three heads on a 16 GB host (two when RAM is low); uses Paseo agents, labels, and finish notifications. Use for /debate-paseo, debate, brainstorm, critique, converge, red-team, or audit inside Paseo.
+description: Paseo-native multi-head deliberation, driven only through the Paseo MCP agent tools (create_agent / send_agent_prompt / get_agent_activity, however the live schema prefixes them). Three independent heads, critique rounds, VERDICT/consensus gate, plus red-team and code-audit modes. Sequential by default, three heads on a 16 GB host (two when RAM is low); uses Paseo agents, labels, and finish notifications. Not for OpenCode Task sessions (use debate) and not for Pi subagent sessions (use the installed council-mode skill). Use for /debate-paseo, debate, brainstorm, critique, converge, red-team, or audit inside Paseo.
 license: MIT
 metadata:
   author: van90bg
-  version: "1.1"
+  version: "1.1.1"
   category: core
   triggers: ["debate-paseo", "multi-head deliberation", "converge", "red-team", "paseo agents"]
 user-invocable: true
 ---
 
 # debate-paseo — Paseo-native deliberation
+
+**Runtime:** every head call below is a Paseo MCP tool (`create_agent`, `send_agent_prompt`,
+`get_agent_activity`) exposed by the live schema under whatever prefix, matched by trailing name. This
+skill cannot run in an OpenCode `Task` session (use `debate`) or in a Pi session that only has the
+`subagent` tool (use the installed `council-mode` skill from `pi-subagents`). The cross-runtime decision
+table is [`../multi-agent-orchestration/references/skill-selection.md`](../multi-agent-orchestration/references/skill-selection.md).
 
 **User's additional context:** $ARGUMENTS
 
@@ -283,3 +289,8 @@ For red-team or audit, use the matching report format above instead.
   the heads after the final answer. Do not `kill_agent` unless the user asks
   to delete them.
 - Leave heads idle and reusable by default; they are the debate's memory.
+
+## References
+
+- Owner/sync contract for this skill's source, symlink and library copies: [`references/source-sync.md`](../debate/references/source-sync.md)
+- Capability matrix across runtimes: [`../multi-agent-orchestration/references/skill-selection.md`](../multi-agent-orchestration/references/skill-selection.md)
