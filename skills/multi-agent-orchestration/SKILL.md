@@ -232,6 +232,8 @@ and deliberation is *how* that review is done — not a stage, not a routing tar
    `se-documenter`, `scout`) or of the **default** group, and never let a role run on a **fallback that was
    not authorized**. Changing any group other than `reviewer-1..3` requires the **user's explicit approval**
    for this session — record that approval in the `## Review` receipt.
+   **`skip` / `PLAN_GATE_FORCE=1` never exempts `critical`:** a missing plan at the critical tier is a
+   **BLOCKER**, not a skip — the gate being bypassed is not the tier being lowered.
 
 ## 5. Capability-Based Harness Adapters
 
