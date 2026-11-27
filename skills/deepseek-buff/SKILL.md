@@ -161,3 +161,16 @@ When orchestrating subagents, run a specialized DeepSeek code reviewer:
 | **4. Wire Messages** | Merge `reasoning_content` with `tool_calls` | `packages/.../convert-to-openai-...` |
 | **5. Context Limits** | Set 15m idle TTL, 40k floor, 312.5k ceiling | `common/.../compaction-policy.ts` |
 | **6. Reasoning Effort**| Force `medium` ➔ `high` | `common/.../freebuff-models.ts` |
+
+## 4. Bản đã cài trên máy này (đã kiểm chứng sống)
+
+| Lớp | Đường dẫn | Trạng thái |
+| :--- | :--- | :--- |
+| Core (6 pillar, 32 test) | `/root/.pi/agent/skills/deepseek-buff/src/` | `npm test` → 32/32 |
+| Extension pi | `~/.pi/agent/extensions/deepseek-buff.ts` | mặc định **BẬT**; `PI_DEEPSEEK_BUFF=0` tắt, `=dry` chỉ báo |
+| Plugin magpie | `github:van90bg/magpie-deepseek-buff` | gateway middleware, quyết định **mỗi try** qua `ctx.provider.model` |
+| Adapter CLI | `src/magpie-adapter.js` | `node src/magpie-adapter.js <group>` → có nên buff group đó không |
+
+Bằng chứng qua gateway thật (`127.0.0.1:3425`): `auto/deepseek-v4-flash` trả lời
+`YES` cho "system prompt có heading Work in batches?", `kilo/kilo-auto/free`
+trả lời `NO`.
