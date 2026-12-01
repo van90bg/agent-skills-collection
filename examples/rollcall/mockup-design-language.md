@@ -1,4 +1,4 @@
-﻿# Mockup Design Language — viewConfig (2026-08-16)
+# Mockup Design Language — viewConfig (2026-08-16)
 
 > Nguồn chuẩn: `C:\Users\Van90BG\Documents\AppScript\New folder\mockup.html` — user directive
 > 2026-08-16: **"lấy đây là ngôn ngữ giao diện cho app"**. Mọi thiết kế UI mới (đặc biệt viewConfig)

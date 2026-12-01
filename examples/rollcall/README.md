@@ -1,4 +1,4 @@
-﻿# RollCall Example — Real-World GAS Webapp
+# RollCall Example — Real-World GAS Webapp
 
 This folder is a **worked example** for the skills in this collection. Original project: `van90bg/attendance-portal` (Example RollCall v2) — GAS WebApp + Sheets, 17 `.gs` files + 9 HtmlService modules (`app-*.html`), 261 tests, 7 sheets.
 

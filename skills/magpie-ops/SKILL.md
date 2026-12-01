@@ -147,7 +147,7 @@ and the routing group. Two checks, both cheap:
 
 ```sh
 bash scripts/drift-check.sh      # agent-file thinking vs group levels
-bash /home/dietpi/agent-skills-collection/skills/multi-agent-orchestration/scripts/audit-pins.sh
+bash skills/multi-agent-orchestration/scripts/audit-pins.sh   # from the collection's root
 ```
 
 - `update_agent` accepts **live** agents only (`idle`/`running`); a `closed` one answers
@@ -260,6 +260,10 @@ python3 skills/magpie-ops/scripts/skill-source-check.py --manifest docs/skill-op
   manifest lists (usually `description`); generated content is compared on its actual description,
   never a file hash; third-party skills are only checked for presence. Model rosters are **never**
   compared — `library.json` owns them.
-- Ownership rules and the drift table: [`source-sync.md`](../../archive/debate/references/source-sync.md).
+- Ownership rules and the field-sync contract live in the manifest itself
+  ([`docs/skill-optimization-contract.json`](../../docs/skill-optimization-contract.json): `owner`, `source`,
+  `exposure[].fields`, `syncState`). The historical drift table in
+  [`archive/debate/references/source-sync.md`](../../archive/debate/references/source-sync.md) is a record
+  of one past sync, not the current source of truth.
 - Change exposure only through `magpie library skill …` (`agents <name> <a,b…\|none>`,
   `off-here` / `on-here <name>`). Never hand-edit `library.json`; read it for the preimage only.

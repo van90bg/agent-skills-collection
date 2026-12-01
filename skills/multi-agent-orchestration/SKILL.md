@@ -256,9 +256,9 @@ classes, Lead-owned deliberation) is **harness-agnostic and invariant**. Only th
 | **3 — single agent** | neither of the above | the Lead runs every phase itself and must not skip the approval stop |
 
 The installed runtime that provides the Pi `subagent` tool owns its own contract: read
-`/root/.pi/agent/npm/node_modules/pi-subagents/skills/pi-subagents/SKILL.md` and the one guide section you
-need (`subagent({ action: "guide", options: { topic: "<section>" } })`). That package version is
-`0.86.0` on this host; re-read the installed SKILL.md rather than trusting a version number in this file.
+`$PI_CODING_AGENT_DIR/npm/node_modules/pi-subagents/skills/pi-subagents/SKILL.md` (default `~/.pi/agent/…`)
+and the one guide section you need (`subagent({ action: "guide", options: { topic: "<section>" } })`). The
+package version is a property of the host — read it from that package's `package.json`, never from this file.
 Its rules that outrank any habit written here: the parent works directly by default and delegates only
 when the operator authorized it; async is the default; a native completion notification wakes this
 session, so **do not sleep, poll, or `bg_wait` for ordinary children**.

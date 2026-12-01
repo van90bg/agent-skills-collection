@@ -166,7 +166,7 @@ When orchestrating subagents, run a specialized DeepSeek code reviewer:
 
 | Lớp | Đường dẫn | Trạng thái |
 | :--- | :--- | :--- |
-| Core (6 pillar, 32 test) | `/root/.pi/agent/skills/deepseek-buff/src/` | `npm test` → 32/32 |
+| Core (6 pillar, 32 test) | `$PI_CODING_AGENT_DIR/skills/deepseek-buff/src/` (default `~/.pi/agent/skills/…`) | `npm test` → 32/32 |
 | Extension pi | `~/.pi/agent/extensions/deepseek-buff.ts` | mặc định **BẬT**; `PI_DEEPSEEK_BUFF=0` tắt, `=dry` chỉ báo |
 | Plugin magpie | `github:van90bg/magpie-deepseek-buff` | gateway middleware, quyết định **mỗi try** qua `ctx.provider.model` |
 | Adapter CLI | `src/magpie-adapter.js` | `node src/magpie-adapter.js <group>` → có nên buff group đó không |

@@ -29,7 +29,8 @@ measured evidence, `## Review` receipt).
 where it is installed rather than copying it here:
 
 ```bash
-sed -n '1,40p' /root/.pi/agent/npm/node_modules/pi-subagents/skills/council-mode/SKILL.md
+# $PI_CODING_AGENT_DIR defaults to ~/.pi/agent
+sed -n '1,40p' "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/npm/node_modules/pi-subagents/skills/council-mode/SKILL.md"
 ```
 
 Rules that follow from the table:
@@ -89,7 +90,11 @@ manifest (`docs/skill-optimization-contract.json`, `owner: third-party`), not an
 ## 4. Where the boundary is recorded
 
 - Ownership and field-sync contract: [`docs/skill-optimization-contract.json`](../../../docs/skill-optimization-contract.json)
-  and the sync rules in [`../../../archive/debate/references/source-sync.md`](../../../archive/debate/references/source-sync.md).
+  is the source of truth (`owner`, `source`, `exposure[].fields`, `syncState`). The older
+  [`archive/debate/references/source-sync.md`](../../../archive/debate/references/source-sync.md) is kept
+  as the historical drift table of one past sync — read it for provenance, not for current ownership.
+- The same manifest's `indexCheck` makes the gate fail when a skill directory under `skills/` is missing
+  from `README.md` or the numbered `SKILLS.md` table.
 - Drift check for the surfaces described here:
   `python3 skills/magpie-ops/scripts/skill-source-check.py --manifest docs/skill-optimization-contract.json`
   (query-only; it never mutates an exposure).

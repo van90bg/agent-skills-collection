@@ -24,9 +24,10 @@ Lead-owned deliberation) is **harness-agnostic and invariant**. Only the executi
 
 #### Pi sessions (the subagent tool)
 
-A Pi session on this host gets `subagent` from the **installed npm package** `pi-subagents`
-(`/root/.pi/agent/npm/node_modules/pi-subagents`, version in its `package.json`), not from a copy of
-`examples/extensions/subagent`. Read that package's own skill before delegating:
+A Pi session gets `subagent` from the **installed npm package** `pi-subagents`
+(`$PI_CODING_AGENT_DIR/npm/node_modules/pi-subagents`, default `~/.pi/agent/…`; version in its
+`package.json`), not from a copy of `examples/extensions/subagent`. Read that package's own skill before
+delegating:
 
 - `subagent({ agent: "…", task: "…" })` — one child, async by default;
 - `subagent({ workflow: "parallel", args: { tasks: [...] } })` — independent children;
@@ -122,6 +123,30 @@ magpie usage --csv 7d | grep 'group/se-'     # requested_model=group/se-coder  s
 
 A role whose requests show a *different family* than its group intends is a group-ordering bug, not a
 model-quality judgement.
+
+#### Enforcement mode: who may write — `strict` vs `repo`
+
+Tier says *how much pipeline* a change needs; the enforcement mode says *who is allowed to write*. They
+are independent: `standard` does not mean "the Lead may self-implement" unless the repo's own policy
+opted into it.
+
+| Mode | Who writes | Plan gate |
+|---|---|---|
+| `strict` (default, fail-closed) | the Lead must not write — implementation goes through `se-coder` | mandatory when the repo has a plan directory; a delegation passes only with an `issue_ref` that resolves to a plan file whose audit section shows an open-PA0/PA1-free verdict. A missing `issue_ref`, an unresolvable plan file, or a FAIL/no-verdict denies |
+| `repo` (opt-in, single-owner) | the Lead owns the work and writes directly; a worker is the exception (independent review of a critical change, narrow expertise, two independent parallel pieces, an explicit user request) | the host repo's law decides |
+
+How to know which mode you are in — read it, never assume it:
+
+- `strict` is returned when the project is untrusted, the repo has no `origin`, the repo has no valid
+  orchestration-policy file, or the policy's `remote` does not match `origin`.
+- `repo` requires a valid policy file (`schema: 1`, `ownerMayWrite: true`, `remote` matching `origin`) on a
+  trusted project.
+- The exact file names, schemas and line numbers of the extension that resolves the mode are **host
+  properties, not this policy's** — resolve them from the installed runtime's own docs, not from memory.
+
+Consequence for the tier table in the core: the `standard` row ("one worker") applies to `strict` repos
+with an approved plan. The deny is deliberate fail-closed, not permission for the Lead to self-implement.
+The `read-only` tier and question/design work never route through a worker either way.
 
 #### Editing group members needs no follow-up edit — but four things can still bite
 

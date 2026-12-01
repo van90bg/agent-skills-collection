@@ -1,4 +1,4 @@
-﻿---
+---
 name: project-skill
 description: Attendance Portal (RollCall v2) — project skill. Use for ANY edit in this repo (UI, server, tests, docs): architecture mental model, gotchas, deterministic edit + batch runner, perf, pitfalls.
 ---

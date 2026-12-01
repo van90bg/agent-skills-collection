@@ -1,4 +1,4 @@
-﻿# AGENTS.md — Attendance Portal (RollCall v2)
+# AGENTS.md — Attendance Portal (RollCall v2)
 
 Hướng dẫn dành cho AI agent làm việc trong repo này. Đọc kỹ trước khi sửa code.
 

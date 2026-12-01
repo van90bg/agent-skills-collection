@@ -1,5 +1,10 @@
 # Skill optimization — source verification
 
+> **Historical record (read paths as of commit `540923e`).** The `skills/debate/` and `skills/debate-*/`
+> directories referenced below were moved to `archive/debate/` and `archive/debate-*/` afterwards; the
+> numbers and paths are kept verbatim as receipts, not as a description of the current tree. The current
+> ownership source of truth is [`skill-optimization-contract.json`](skill-optimization-contract.json).
+
 Source-only record for the skills optimization seam: what changed in this repo, what the
 ownership gate checks, and the receipts taken in the isolated worktree. Exposure changes in the
 magpie library (`library.json`, local copies) are **not** part of this pass — they belong to the
