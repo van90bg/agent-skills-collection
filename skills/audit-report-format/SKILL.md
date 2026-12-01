@@ -1,6 +1,6 @@
 ---
 name: audit-report-format
-description: Canonical output contract for every audit, review, security scan, or post-fix report — TL;DR verdict, severity markers, numbered findings table, rule check, empty state, and grouping for large reports. Use when formatting a P0/P1/P2 report, or when a report needs to be consistent across agents and PRs. Output contract only: it does not open an audit, does not run the review, and does not grant or request delegation — the audit itself belongs to the review/audit skill that produced the findings.
+description: "Canonical output contract for every audit, review, security scan, or post-fix report — TL;DR verdict, severity markers, numbered findings table, rule check, empty state, and grouping for large reports. Use when formatting a P0/P1/P2 report, or when a report needs to be consistent across agents and PRs. Output contract only: it does not open an audit, does not run the review, and does not grant or request delegation — the audit itself belongs to the review/audit skill that produced the findings."
 license: MIT
 metadata:
   author: van90bg

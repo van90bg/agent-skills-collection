@@ -4,7 +4,7 @@ Curated, publish-ready **Agent Skills** (`SKILL.md`) for AI coding agents — co
 
 Focus: **webapp audit, Google Apps Script webapps, docs↔code drift, responsive/touch craft, debugging & design** — distilled from real-world GAS + Sheets projects (`van90bg/attendance-portal` RollCall v2, 261 tests, 17 `.gs` + 9 HtmlService modules; `soc-portal-gas`).
 
-## Skills (20)
+## Skills (22)
 
 | Skill | Category | Use When |
 |---|---|---|
@@ -28,8 +28,10 @@ Focus: **webapp audit, Google Apps Script webapps, docs↔code drift, responsive
 | [`writing-plans`](skills/writing-plans/SKILL.md) | `core` | Write implementation plans before code — bite-sized tasks, no placeholders |
 | [`project-bootstrap`](skills/project-bootstrap/SKILL.md) | `gas` | Bootstrap GAS + Sheets projects — deterministic edit, CRLF, token system |
 | [`multi-agent-orchestration`](skills/multi-agent-orchestration/SKILL.md) | `core` | Delegate a large task — Lead Coordinator, five phases, independent plan audit + approval gate, evidence-first findings, capability-based harness adapters |
+| [`deepseek-buff`](skills/deepseek-buff/SKILL.md) | `core` | Run coding agents on DeepSeek — batching to kill 1-call-per-step latency, JSON tool-call repair, 15-min cache compaction, reasoning-tag streaming |
+| [`magpie-ops`](skills/magpie-ops/SKILL.md) | `core` | Operate an existing magpie (usemagpie.ai) setup — probe which routing-group members answer, find expired logins / exhausted tiers, audit pins & drift, change routing safely |
 
-Categories: `gas` (2) · `web` (9) · `core` (9). See [`SKILLS.md`](SKILLS.md) for the full index with triggers and sources.
+Categories: `gas` (2) · `web` (9) · `core` (11). See [`SKILLS.md`](SKILLS.md) for the full index with triggers and sources.
 
 ## Retired / archive
 

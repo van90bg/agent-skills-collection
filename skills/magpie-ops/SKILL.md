@@ -1,6 +1,12 @@
 ---
 name: magpie-ops
 description: Operate, diagnose and tune an existing magpie (usemagpie.ai) setup — probe which routing-group members actually answer, find expired logins and exhausted free tiers, check that agent profiles, pi agent files and routing groups still agree, measure cost per role, and change routing safely with backup and revert. Use when a role answers badly or returns 404, when a group ignores the model it names, before or after changing group members, when the user asks to tune routing, cut cost, cap concurrency or audit drift, or when several agents share one provider and burn it in parallel. For first-time setup use magpie-setup instead.
+license: MIT
+metadata:
+  author: van90bg
+  version: "1.0"
+  category: core
+  triggers: ["magpie", "routing group", "magpie group", "429", "quota", "free tier", "audit-pins", "served_model"]
 ---
 
 # magpie ops — routing groups under load

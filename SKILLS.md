@@ -22,6 +22,8 @@
 | 19 | `ui-redesign` | `web` | `redesign`, `UI upgrade`, `modernize UI`, `visual refresh`, `restyle view` | `redesign` (soc-portal-gas) |
 | 20 | `ux-flow-designer` | `web` | `user flow`, `user journey`, `screen map`, `use case`, `navigation flow`, `new view` | `ux-flow-designer` (soc-portal-gas) ← `ThomasPraun/ux-flow-designer` |
 | 21 | `multi-agent-orchestration` | `core` | `orchestrate`, `delegate`, `multi-agent`, `lead coordinator`, `subagent`, `audit`, `refactor`, `plan approval` | `multi-agent-orchestration` (soc-portal-gas) + host `AGENTS.md` orchestration law |
+| 22 | `deepseek-buff` | `core` | `deepseek`, `freebuff`, `codebuff`, `batching`, `deepseek-flash`, `deepseek-v4`, `tool repair`, `think tag` | `deepseek-buff` (this repo; clean-room from `CodebuffAI/freebuff` via `craft-anything`) |
+| 23 | `magpie-ops` | `core` | `magpie`, `routing group`, `magpie group`, `429`, `quota`, `free tier`, `audit-pins`, `served_model` | `magpie-ops` (this repo; scripts under `skills/magpie-ops/scripts/`) |
 
 ## Retired / archive
 
@@ -34,7 +36,7 @@
 
 - `gas` — Google Apps Script + Sheets specific (2 skills)
 - `web` — Web UI/UX, a11y, perf, responsive/touch, design (9 skills)
-- `core` — Debugging, exploration, research, security, planning, reporting, verification, orchestration (9 skills)
+- `core` — Debugging, exploration, research, security, planning, reporting, verification, orchestration, model-protocol (DeepSeek) and router operations (magpie) (11 skills)
 
 ## Output Format (shared)
 
