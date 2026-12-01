@@ -11,6 +11,12 @@ Reads the filesystem and the manifest. Never calls magpie, never imports a packa
     python3 skills/magpie-ops/scripts/skill-source-check.py --manifest docs/skill-optimization-contract.json
     python3 skills/magpie-ops/scripts/skill-source-check.py --manifest ... --strict   # UNCLASSIFIED fails too
 
+When the manifest carries an ``indexCheck`` object, the gate also walks ``skills/*/SKILL.md`` and fails
+if a source-repo skill is missing from README.md or from the numbered SKILLS.md table — the manifest
+only covers skills exposed to a harness, so it is never the list of what the repo ships. The same walk
+rejects a frontmatter plain scalar with ``: `` or `` #`` inside: the lenient in-house parser accepts it,
+a strict YAML loader (pi, Claude, Cursor) refuses the whole block, so the skill would never load.
+
 Exit codes: 0 ok, 1 drift, 2 usage/manifest error, 3 unclassified entries (only with --strict).
 """
 
@@ -33,6 +39,7 @@ LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
 FM_KEY_RE = re.compile(r"^([A-Za-z0-9_.-]+):\s*(.*)$")
 BLOCK_SCALAR_RE = re.compile(r"^([|>])([+-]?)(\d*)$")
+INDEX_NAME_COLUMN_RE = r"^\|\s*\d+\s*\|\s*`%s`\s*\|"
 
 
 class ManifestError(Exception):
@@ -218,6 +225,7 @@ class Checker:
         for name, entry in skills.items():
             self._check_skill(name, entry)
         self._check_links()
+        self._check_index(skills)
         self._check_unclassified(skills)
         return self
 
@@ -350,6 +358,82 @@ class Checker:
                         if not os.path.exists(resolved):
                             self.drift.append("%s:%d: link target %r does not resolve"
                                               % (rel, lineno, target))
+
+    def _check_index(self, skills):
+        """Every source-repo skill directory must be listed in the published indexes.
+
+        The manifest deliberately covers only the skills that are exposed to a harness, so it is not
+        the list of what the repo ships — this check walks ``skills/*/SKILL.md`` directly. Opt in
+        through the manifest (``indexCheck: {"readme": ..., "skillsIndex": ..., "exclude": [...]}``);
+        a missing or empty ``indexCheck`` key keeps the gate exactly as it was.
+        """
+        spec = self.manifest.get("indexCheck")
+        if spec is None:
+            return
+        if not isinstance(spec, dict):
+            raise ManifestError("indexCheck must be an object, got %s" % type(spec).__name__)
+        repo = self.roots["repo"]
+        readme = os.path.normpath(os.path.join(repo, spec.get("readme") or "README.md"))
+        index = os.path.normpath(os.path.join(repo, spec.get("skillsIndex") or "SKILLS.md"))
+        excluded = set(spec.get("exclude") or [])
+        try:
+            readme_text = open(readme, encoding="utf-8").read()
+            index_lines = open(index, encoding="utf-8").read().splitlines()
+        except OSError as exc:
+            raise ManifestError("indexCheck: cannot read index file: %s" % exc)
+        listed = set()
+        for lineno, line in enumerate(index_lines, 1):
+            match = re.match(r"^\|\s*\d+\s*\|\s*`([A-Za-z0-9_.-]+)`\s*\|", line)
+            if match:
+                listed.add(match.group(1))
+        skills_dir = os.path.join(repo, "skills")
+        if not os.path.isdir(skills_dir):
+            raise ManifestError("indexCheck: %s is not a directory" % skills_dir)
+        for name in sorted(os.listdir(skills_dir)):
+            if name in excluded:
+                continue
+            if not os.path.isfile(os.path.join(skills_dir, name, "SKILL.md")):
+                continue
+            entry = skills.get(name) or {}
+            if entry.get("owner", "source-repo") != "source-repo":
+                continue
+            target = "skills/%s/SKILL.md" % name
+            if ("(%s)" % target) not in readme_text:
+                self.drift.append("index: README.md does not link %s" % target)
+            if name not in listed:
+                self.drift.append("index: %s has no numbered row for `%s`" % (os.path.basename(index), name))
+            offending = self._check_yaml_plain_scalar(os.path.join(skills_dir, name, "SKILL.md"))
+            if offending is not None:
+                self.drift.append("yaml: %s/SKILL.md has an unquoted plain scalar with ': ' or ' #' inside "
+                                 "(not valid YAML; quote it or use a block scalar): %s"
+                                 % (name, offending[:60].rstrip() + "…"))
+
+    @staticmethod
+    def _check_yaml_plain_scalar(path):
+        """A top-level plain scalar with `: ` or ` #` inside is not valid YAML (BLOCK_AS_IMPLICIT_KEY).
+
+        `parse_frontmatter` is intentionally lenient so it can compare copies; a strict YAML loader
+        (pi, Claude, Cursor) refuses such a frontmatter outright, so the skill never loads. Quote the
+        value or use a block scalar (`description: >-`) instead.
+        """
+        try:
+            lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+        except OSError:
+            return
+        if not lines or lines[0].strip() != "---":
+            return
+        for line in lines[1:]:
+            if line.strip() == "---":
+                break
+            match = FM_KEY_RE.match(line)
+            if not match or line.startswith((" ", "\t")):
+                continue
+            raw = match.group(2)
+            if not raw or raw[0] in "\"'" or BLOCK_SCALAR_RE.match(raw) or raw[0] in "[{":
+                continue
+            if ": " in raw or " #" in raw:
+                return line
+        return None
 
     def _check_unclassified(self, skills):
         library = self.roots["library"]

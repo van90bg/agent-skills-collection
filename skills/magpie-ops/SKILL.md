@@ -245,6 +245,13 @@ python3 skills/magpie-ops/scripts/skill-source-check.py --manifest docs/skill-op
 - Exit `0` ok (notes are informational), `1` drift, `2` usage/manifest error, `3` `UNCLASSIFIED`
   only with `--strict`. A library skill missing from the manifest is a note, not a bug: someone
   installed it by hand.
+- The manifest only covers skills that are **exposed to a harness**, never the full `skills/` directory.
+  Its `indexCheck` object therefore turns on a second walk: every `skills/<name>/SKILL.md` owned by this
+  repo must be linked from `README.md` and have a numbered row in `SKILLS.md`, or the gate fails with
+  `index: …`. That is what catches a skill that ships but was never listed. The same walk rejects a
+  frontmatter plain scalar with `: ` or ` #` inside (`yaml: …`): the in-house parser is lenient, but a strict
+  YAML loader — pi, Claude, Cursor — refuses the whole block, so the skill would never load. Quote the
+  description or use `description: >-`.
 - Roots are configurable, so the same manifest validates a worktree or the live host with no edits:
   `SKILLS_REPO` (default `..` next to the manifest), `MAGPIE_LIBRARY` (default
   `~/.config/magpie/library/skills`), `AGENTS_SKILLS` (default `~/.agents/skills`), and

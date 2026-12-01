@@ -17,6 +17,7 @@
     "generated": "generated surfaces (router index, hashes) are compared on their declared fields, never on a whole-file hash"
   },
   "linkCheck": {"globs": ["skills/**/*.md", "docs/**/*.md"]},
+  "indexCheck": {"readme": "README.md", "skillsIndex": "SKILLS.md", "exclude": []},
   "skills": {
     "multi-agent-orchestration": {
       "owner": "source-repo",
@@ -47,6 +48,7 @@
     "deepseek-buff": {
       "owner": "source-repo",
       "source": "skills/deepseek-buff/SKILL.md",
+      "descriptionMustContain": ["DeepSeek", "Freebuff"],
       "exposure": [
         {"surface": "library", "type": "symlink", "path": "deepseek-buff", "canonical": "skills/deepseek-buff"},
         {"surface": "agents", "type": "symlink", "path": "deepseek-buff", "canonical": "skills/deepseek-buff"}
@@ -55,6 +57,7 @@
     "magpie-ops": {
       "owner": "source-repo",
       "source": "skills/magpie-ops/SKILL.md",
+      "descriptionMustContain": ["routing-group", "magpie"],
       "exposure": [
         {"surface": "library", "type": "symlink", "path": "magpie-ops", "canonical": "skills/magpie-ops"}
       ]

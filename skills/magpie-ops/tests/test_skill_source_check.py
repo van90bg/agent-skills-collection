@@ -335,6 +335,85 @@ class LinkCheckTests(Base):
         self.assertExit(0, self._manifest())
 
 
+class IndexCheckTests(Base):
+    """indexCheck: every source-repo skill dir must appear in README.md and the numbered SKILLS.md table,
+    and its frontmatter must survive a strict YAML loader (no unquoted `: ` / ` #` in a plain scalar)."""
+
+    def _setup(self, extra=None, skills=None):
+        self.fx.add_source("alpha")
+        self.fx.add_source("beta")
+        write(os.path.join(self.fx.repo, "README.md"),
+              "# Readme\n\n| [\`alpha\`](skills/alpha/SKILL.md) | `core` | a |\n"
+              "| [\`beta\`](skills/beta/SKILL.md) | `core` | b |\n")
+        write(os.path.join(self.fx.repo, "SKILLS.md"),
+              "| # | Name | Category |\n|---|---|---|\n| 1 | `alpha` | `core` |\n| 2 | `beta` | `core` |\n")
+        # The gate refuses a manifest with an empty 'skills' map, so one placeholder entry is kept;
+        # neither alpha nor beta is listed there on purpose — the index walk must not depend on it.
+        skills = skills if skills is not None else {"placeholder": {"owner": "third-party", "exposure": []}}
+        return self.fx.manifest(skills, extra=dict({"indexCheck": {}}, **(extra or {})))
+
+    def test_complete_indexes_pass(self):
+        self.assertExit(0, self._setup())
+
+    def test_readme_link_missing_is_drift(self):
+        manifest = self._setup()
+        write(os.path.join(self.fx.repo, "README.md"),
+              "| [\`alpha\`](skills/alpha/SKILL.md) | `core` | a |\n")
+        stdout = self.assertExit(1, manifest)
+        self.assertIn("index: README.md does not link skills/beta/SKILL.md", stdout)
+        self.assertNotIn("alpha", stdout)
+
+    def test_index_row_missing_is_drift(self):
+        manifest = self._setup()
+        write(os.path.join(self.fx.repo, "SKILLS.md"),
+              "| # | Name | Category |\n|---|---|---|\n| 1 | `alpha` | `core` |\n")
+        stdout = self.assertExit(1, manifest)
+        self.assertIn("index: SKILLS.md has no numbered row for `beta`", stdout)
+
+    def test_exclude_and_non_source_owners_are_skipped(self):
+        self.fx.add_source("gamma")
+        manifest = self._setup(extra={"indexCheck": {"exclude": ["beta"]}})
+        manifest_data = json.load(open(manifest, encoding="utf-8"))
+        manifest_data["skills"]["gamma"] = {"owner": "third-party", "exposure": []}
+        with open(manifest, "w", encoding="utf-8") as fh:
+            json.dump(manifest_data, fh)
+        self.assertExit(0, manifest)
+
+    def test_unreadable_index_is_usage_error(self):
+        manifest = self._setup(extra={"indexCheck": {"readme": "docs/NOPE.md"}})
+        self.assertExit(2, manifest, contains="indexCheck: cannot read index file")
+
+    def test_absent_key_leaves_gate_unchanged(self):
+        write(os.path.join(self.fx.repo, "README.md"), "nothing\n")
+        manifest = self.fx.manifest({"placeholder": {"owner": "third-party", "exposure": []}}, extra={})
+        os.remove(os.path.join(self.fx.repo, "README.md"))
+        self.assertExit(0, manifest)
+
+    def test_unquoted_colon_space_in_description_is_drift(self):
+        """A strict YAML loader rejects the whole frontmatter; the lenient parser alone would miss it."""
+        manifest = self._setup()
+        write(os.path.join(self.fx.repo, "skills/alpha/SKILL.md"),
+              "---\nname: alpha\ndescription: Policy for x (Enterprise Ops) work: Lead-owned, five phases.\n"
+              "metadata:\n  version: \"1.0\"\n---\n\n# alpha\n")
+        stdout = self.assertExit(1, manifest)
+        self.assertIn("yaml: alpha/SKILL.md has an unquoted plain scalar", stdout)
+        self.assertNotIn("beta", stdout)
+
+    def test_quoted_and_block_scalar_descriptions_pass(self):
+        manifest = self._setup()
+        write(os.path.join(self.fx.repo, "skills/alpha/SKILL.md"),
+              "---\nname: alpha\ndescription: \"Policy for x (Enterprise Ops) work: Lead-owned.\"\n---\n\n# alpha\n")
+        write(os.path.join(self.fx.repo, "skills/beta/SKILL.md"),
+              "---\nname: beta\ndescription: >-\n  Policy for y. Output contract only: it does not open #1.\n---\n\n# beta\n")
+        self.assertExit(0, manifest)
+
+    def test_hash_in_flow_mapping_value_is_ignored(self):
+        manifest = self._setup()
+        write(os.path.join(self.fx.repo, "skills/alpha/SKILL.md"),
+              "---\nname: alpha\ndescription: Fine.\nmetadata:\n  triggers: [\"a # b\"]\n---\n\n# alpha\n")
+        self.assertExit(0, manifest)
+
+
 class ClassificationTests(Base):
     def _manifest(self, skills=None):
         return self.fx.manifest(skills or {
