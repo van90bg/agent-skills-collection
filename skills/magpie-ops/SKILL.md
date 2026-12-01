@@ -166,7 +166,7 @@ requested model**, not the agent:
 
 ```sh
 bash scripts/role-cost.sh 7d          # tokens + cost per group/<role>, and per member actually served
-magpie usage --csv 7d | grep 'group/se-coder'   # one role, request by request
+magpie usage --csv 7d | grep 'group/builder'   # one role, request by request
 ```
 
 The `served_model` column is the ground truth for "which member really answered" — a role whose

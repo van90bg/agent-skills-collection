@@ -8,18 +8,18 @@
 
 Risk tiers (`read-only`, `standard`, `critical`), their triggers and the reviewer context budget are defined
 in the core §2 (`Risk Tiers`). The Lead decides the tier from consequence × scope;
-`scripts/blast-radius.sh` is a supplementary signal, never the decider. A coder never self-reports its tier,
+`scripts/blast-radius.sh` is a supplementary signal, never the decider. A builder never self-reports its tier,
 and a self-assigned label is never evidence of `standard`.
 
 ## Phase detail
 
 ### Detailed Phase Execution
 
-1. **Phase 1 — Survey & Plan (`se-planner`, read-only):**
+1. **Phase 1 — Survey & Plan (`brainstormer`, read-only):**
    - **Clarification is Phase 0's job, owned by the Lead, not by this phase.** One-question-at-a-time
      clarification, the playback, the anti-goals and the 2 or 3 approaches live in
      [`phase-0-design.md`](phase-0-design.md). This role is read-only and has no channel to the user, so an
-     "ask the user" instruction addressed to `se-planner` is a dead instruction.
+     "ask the user" instruction addressed to `brainstormer` is a dead instruction.
    - **A missing fact becomes a written assumption, never a question.** Put it in `## Assumptions`
      (machine schema) or in `## Việc cần user quyết` (repo schema) and escalate it to the Lead; never
      invent a requirement to fill the gap, and never block the pipeline on an unasked question.
@@ -29,33 +29,41 @@ and a self-assigned label is never evidence of `standard`.
      `Before:` baseline grounded in `file:line` when `modified`/`removed`, and `Verified by:` linking to
      `[AC<n>]`; an existing test file + scenario is only an annotation next to it). Number acceptance criteria continuously `AC1..ACn`, each with `GIVEN`,
      `WHEN`, `THEN` (measurable outcome) and a concrete `Example`.
-   - Run the repo's plan gate until it passes. Once Phase 1.5 (`se-plan-reviewer`) passes and the user
+   - Run the repo's plan gate until it passes. Once Phase 1.5 (`reviewer-1..3`, Chế độ C) passes and the user
      approves (`duyệt` / `LGTM` / `GREEN FLAG`), the `REQ`/`AC` contract is **frozen** — later phases must
      never alter or weaken `AC` scenarios to obtain a green run.
-2. **Phase 2 — Implement (`se-coder`):**
+   - **Phase 1.5 — Plan audit (Chế độ C):** the auditor is a read-only `reviewer-N` from the roster, on a
+     model family different from `brainstormer`'s. Its only write is the `## Thẩm định plan` section of the
+     plan file: verdict, round, findings. `PA0`/`PA1` send the plan back to Phase 1; `PA2` is recorded, never
+     blocking.
+2. **Phase 2 — Implement (`builder`, the single writer per working tree):**
    - Work only inside the approved plan's scope; prefer an isolated branch or worktree; obey the repo's
      deterministic-edit rule and preserve its declared encoding and line-ending invariants.
    - **AC Probe Matrix:** run every `AC1..ACn` probe in scope and return the complete matrix (`AC<n>`,
      exact `probe` command, `probeStatus: passed | failed | not-run`).
    - **Structured Escalation (`E1..En`) instead of guessing:** if the frozen contract contradicts the
      codebase, lacks a required architectural decision, or hits a blocker that cannot be resolved inside the
-     contract, the coder MUST stop and return `STATUS: ESCALATION` (`E1..En` with `question`, `context` +
+     contract, the builder MUST stop and return `STATUS: ESCALATION` (`E1..En` with `question`, `context` +
      `file:line`, `options` with consequences, and `recommendation` or `null`) for the Lead/user to resolve.
    - **DeepSeek-routed roles:** the batching/cache/effort protocol is owned by
      [`../../deepseek-buff/SKILL.md`](../../deepseek-buff/SKILL.md) (its batch-injection and prompt sections).
      Carry only the policy — the role must batch tool calls and must never trade completeness or tests for
      apparent savings — and link that file instead of copying its prompt text or settings here.
-3. **Phase 3 — Test & Quality (`se-tester` or Host Runner):** independently regenerate every `AC1..ACn`
-   proof (`probeStatus: passed | failed | not-run`) without trusting the coder's report, and run the repo's
-   full test suite and gate chain listed in `AGENTS.md`; report every non-passing `AC` or gate failure
-   through the four-part evidence contract (§3).
-4. **Phase 4 — Review (`reviewer-1..3` + `se-reviewer`, roster chosen by the Lead, read-only):**
-   - **Who assigns the work: the Lead.** `reviewer-1..3` and `se-reviewer` are general-purpose reviewers
+3. **Phase 3 — Test & Quality (`builder` runs the suite, `tester` adjudicates the evidence):** `builder`
+   runs the repo's full test suite and the gate chain listed in `AGENTS.md` and attaches the raw output it
+   got (`command` + exit code + verbatim excerpt) to the phase. `tester` is read-only and **cannot execute
+   the suite** — the read-only guard admits probe commands only, not `node --test` — so it never regenerates
+   the run; it re-derives every `AC1..ACn` `probeStatus: passed | failed | not-run` **statically** from
+   `builder`'s raw evidence (plus read commands such as `git diff`/`git status`) and reports every
+   non-passing `AC` or gate failure through the four-part evidence contract (§3). A claim without its raw
+   output is `not-run`, never `passed`.
+4. **Phase 4 — Review (`reviewer-1..3`, roster chosen by the Lead, read-only):**
+   - **Who assigns the work: the Lead.** `reviewer-1..3` are general-purpose reviewers
      with identical duties — no fixed viewpoints and no mandatory three. Each reviewer receives its own
      `task` naming the duty, the scope and the exact question; a reviewer never picks its own work and
      asks back in one line when the `task` is missing.
    - **Roster by tier** (core §2, `Risk Tiers`): `read-only` ⇒ no review; `standard` ⇒ **one** reviewer
-     (`reviewer-1..3` or `se-reviewer`, which is never mandatory) when logic/impact warrants it;
+     (`reviewer-1..3`, never mandatory) when logic/impact warrants it;
      `critical` ⇒ **≥2** from the roster, at least one from a model family different from the
      writer/planner, with the **AC-fidelity duty assigned explicitly** to one reviewer.
    - **When more than one reviewer runs, the questions must be genuinely different** — never the same
@@ -74,10 +82,10 @@ and a self-assigned label is never evidence of `standard`.
      when nothing was missed). There is **no tool-call ceiling** — depth follows the assigned duty; no full
      gate suite, no file edits. The Lead judges complete vs. incomplete from the declared coverage, so a
      review that under-declares its coverage loses the findings it never declared.
-   - **`se-reviewer` is one option in the roster, not a mandatory role:** when the Lead dispatches it, it
-     owns the contract/AC view, merges the other reviewers' findings into one decision per finding
-     (`fix-code`/`revise-spec`/`reject`) and hands the Lead `adopt|reject|escalate`. `reviewer-N` recommends;
-     it never disposes.
+   - **The AC-fidelity duty is a reviewer duty, not a role:** the Lead names one `reviewer-N` to own the
+     contract/AC view, merge the other reviewers' findings into one decision per finding
+     (`fix-code`/`revise-spec`/`reject`) and hand the Lead `adopt|reject|escalate`. Every other `reviewer-N`
+     recommends; none of them disposes.
    - **Deliberation is inside the review, not a stage:** a second round happens only for new evidence or a
      real disagreement, **there is no round cap**, and deliberation stops when no new evidence remains. The
      one relief valve: the same class of finding recurring a second time ⇒ escalate to the user. **No
@@ -87,7 +95,7 @@ and a self-assigned label is never evidence of `standard`.
      `rejected: <F-id> | lý do | file:line phản ví dụ` line per rejected finding.
    - For `standard`: Focus on diff correctness, `REQ`/`Delta`/`AC` fidelity, edge cases, and test assertions.
    - For `critical`: Perform deep adversarial audit on permission bypasses, state mutations, and concurrency.
-5. **Phase 5 — Docs & Release (`se-documenter`):** take live numbers from the repo's single stats source
+5. **Phase 5 — Docs & Release (`builder`):** take live numbers from the repo's single stats source
    instead of retyping them; update the progress log and docs in the same commit; bump SemVer per the
    repo's rule; keep 1 task = 1 commit = 1 push.
 

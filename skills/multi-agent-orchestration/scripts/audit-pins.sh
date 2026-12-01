@@ -19,7 +19,7 @@
 #                                  ~/.config/magpie/usage.jsonl) and compares the true upstream id.
 #                                  A deliberate exception is declared in
 #                                  ~/.config/magpie/audit-pins.exceptions, one line per member:
-#                                    group/se-coder autoclaw/zai_auto -> deepseek
+#                                    group/builder autoclaw/zai_auto -> deepseek
 #
 # Catalogue source: when MAGPIE_CATALOGUE names a saved `/models` payload (`{"data": [...]}`)
 # the file is read and no socket is opened — that is the offline mode. Only when the variable

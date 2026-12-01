@@ -22,7 +22,7 @@ measured evidence, `## Review` receipt).
 
 | If the session exposes… | Use | Its mechanism | Do not use |
 |---|---|---|---|
-| Pi `subagent` | the roster `reviewer-1..3` + `se-reviewer`, chosen by the Lead (1..N) | one `subagent` per role, read-only, same verbatim packet, verdict on re-measurable evidence | OpenCode `Task`; a debate skill |
+| Pi `subagent` | the roster `reviewer-1..3`, chosen by the Lead (1..N) | one `subagent` per role, read-only, same verbatim packet, verdict on re-measurable evidence | OpenCode `Task`; a debate skill |
 | OpenCode `Task` (per-call `model` override) | the same roster, one `Task` per role | per-call `model` override, sequential, same packet | re-creating a debate head agent or reinstalling a debate skill |
 
 `council-mode` ships with the installed `pi-subagents` npm package, not with this collection. Read it

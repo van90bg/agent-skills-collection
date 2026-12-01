@@ -18,7 +18,7 @@ metadata:
 
 ## 1. When to Use
 
-- **Always apply** when using DeepSeek models for code generation, multi-agent pipelines (`se-coder`, `se-devops`, `base3`), or automated reviews.
+- **Always apply** when using DeepSeek models for code generation, multi-agent pipelines (`builder`, `base3`), or automated reviews.
 - **Apply when encountering**:
   - Slow tasks where DeepSeek calls tools one by one (read file A, wait, read file B, wait).
   - Truncated or incomplete implementations where DeepSeek skips verification or does partial work.
@@ -170,6 +170,15 @@ When orchestrating subagents, run a specialized DeepSeek code reviewer:
 | Extension pi | `~/.pi/agent/extensions/deepseek-buff.ts` | mặc định **BẬT**; `PI_DEEPSEEK_BUFF=0` tắt, `=dry` chỉ báo |
 | Plugin magpie | `github:van90bg/magpie-deepseek-buff` | gateway middleware, quyết định **mỗi try** qua `ctx.provider.model` |
 | Adapter CLI | `src/magpie-adapter.js` | `node src/magpie-adapter.js <group>` → có nên buff group đó không |
+| Nhật ký đo | `~/.pi/agent/deepseek-buff-events.jsonl` | mỗi quyết định + mỗi lần sửa thật (`PI_DEEPSEEK_BUFF_LOG=0` tắt) |
+
+**Đã sửa 01/12/2026** (đo trên 461 session, 10.768 lượt assistant):
+
+- Gate của extension so `/deepseek/i` với **id group** (`group/lead-coordinator`…) nên chỉ phủ 212 lượt (1,97%). Nay `decideBuff()` phân giải `magpie group <id>` (cache 5 phút, fail-open) → phủ **565 lượt (5,25%)**.
+- Alias `grep → code_search` đổi **314** call hợp lệ sang tên tool không tồn tại; đã xoá họ `code_search`, thêm `canonicalToolName(..., { knownTools })` để không bao giờ đổi tên tool có thật.
+- `readGroup` giả định `magpie` trên PATH → `spawn magpie ENOENT`; nay `resolveMagpieBin()` tự tìm `~/.local/bin/magpie`.
+- Ca ĐỎ của gate extension không import được (`.bak-stepfix-…` sai đuôi) → nay dùng fixture `test/fixtures/extension-pristine-stepfix.ts`; chạy thật và đỏ như kỳ vọng.
+- Gate: core `npm test` 34/34 · extension 13/13 · plugin 25/25.
 
 Bằng chứng qua gateway thật (`127.0.0.1:3425`): `auto/deepseek-v4-flash` trả lời
 `YES` cho "system prompt có heading Work in batches?", `kilo/kilo-auto/free`

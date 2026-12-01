@@ -19,8 +19,8 @@ Lead-owned deliberation) is **harness-agnostic and invariant**. Only the executi
 - **Signal:** the harness exposes a tool that creates independent child sessions/subagents (Pi
   `subagent`, Antigravity CLI `invoke_subagent`).
 - **Mechanism:** read the role definitions from whichever config surface the harness really reads (or use
-  its profile-listing tool); delegate phases strictly in order; force read-only mode for the planner, the
-  reviewer and the three panel reviewers; judge each subagent's evidence before advancing a phase.
+  its profile-listing tool); delegate phases strictly in order; force read-only mode for `brainstormer`,
+  `tester` and `reviewer-1..3`; judge each subagent's evidence before advancing a phase.
 
 #### Pi sessions (the subagent tool)
 
@@ -66,29 +66,30 @@ else warns you when a routing group's members move under a role.
 
 #### Role ids are the contract — one name per role, on every surface
 
-The phase ids in §2 (`se-planner`, `se-coder`, `se-tester`, `se-reviewer`, `se-documenter`, plus
-`se-devops` for `environment` findings and the panel reviewers `reviewer-1`/`reviewer-2`/`reviewer-3`) must be the **same string** on every surface
+The phase ids in §2 (`brainstormer`, `builder`, `tester`, plus the review roster `reviewer-1`/
+`reviewer-2`/`reviewer-3`; `builder` also absorbs the `environment` findings that used to have their own
+role) must be the **same string** on every surface
 that can launch them: the Pi agent file, **and the magpie routing group**. Otherwise the
 Lead writes a delegation the harness cannot resolve — the child never starts and the pipeline dies at
 Phase 1. Keep one row per role and reconcile it when any surface moves:
 
 | Phase / role | Pi agent file (`$PI_CODING_AGENT_DIR/agents/`) | magpie routing group |
 |---|---|---|
-| 1 planner (read-only) | `se-planner.md` | `group/se-planner` |
-| 1.5 plan auditor (read-only) | `se-plan-reviewer.md` | `group/se-plan-reviewer` |
-| 2 coder | `se-coder.md` | `group/se-coder` |
-| 3 tester | `se-tester.md` | `group/se-tester` |
-| 4 reviewer (read-only) | `se-reviewer.md` | `group/se-reviewer` |
-| 5 documenter | `se-documenter.md` | `group/se-documenter` |
-| `environment` routing | `se-devops.md` | `group/se-devops` |
+| 1 survey & plan (read-only) | `brainstormer.md` | `group/brainstormer` |
+| 1.5 plan audit — Chế độ C (read-only) | `reviewer-1.md` / `reviewer-2.md` / `reviewer-3.md` | `group/reviewer-1` / `-2` / `-3` |
+| 2 implement — the single writer per working tree | `builder.md` | `group/builder` |
+| 3 test-evidence adjudication (read-only, never runs the suite) | `tester.md` | `group/tester` |
+| 4 review (read-only) | `reviewer-1.md` / `reviewer-2.md` / `reviewer-3.md` | `group/reviewer-1` / `-2` / `-3` |
+| 5 docs & release | `builder.md` | `group/builder` |
+| `environment` findings (machine scope) | `builder.md` | `group/builder` |
 | reviewer-1 — general-purpose reviewer, duty assigned by the Lead (read-only) | `reviewer-1.md` | `group/reviewer-1` |
 | reviewer-2 — general-purpose reviewer, duty assigned by the Lead (read-only) | `reviewer-2.md` | `group/reviewer-2` |
 | reviewer-3 — general-purpose reviewer, duty assigned by the Lead (read-only) | `reviewer-3.md` | `group/reviewer-3` |
-| recon (optional) | `scout.md` | `group/scout` |
 | Lead (this session) | — | `group/lead-coordinator` |
 
 > **The three reviewer groups carry the same duties and differ only in model family, assigned by the Lead
-> per run.** `se-reviewer` is another option in that roster, never a mandatory one. The model behind
+> per run.** The same three ids also run the Phase 1.5 plan audit in Chế độ C — that duty is assigned per
+> call, not a separate role. The model behind
 > `group/reviewer-1|2|3` is the Lead's decision, not a default pin: pick the strongest model still holding
 > quota, keep at least two reviewers in different families (outside the writer/planner's family when the
 > review is `critical`), record the model **actually served** in the `## Review` receipt, and reassign when
@@ -100,8 +101,8 @@ A role id that also names a magpie routing group (`group/<role-id>`) makes the m
 place, without touching a single agent file or profile:
 
 ```bash
-magpie group set se-coder models=workbuddy-ai/deepseek-v4.1-flash,tokenharbor/deepseek-v4.1-flash:free,…
-magpie group set se-planner models=autoclaw/zai_glm-5.3-flash,workbuddy-ai/glm-5.3-flash,…
+magpie group set builder models=workbuddy-ai/deepseek-v4.1-flash,tokenharbor/deepseek-v4.1-flash:free,...
+magpie group set brainstormer models=autoclaw/zai_glm-5.3-flash,workbuddy-ai/glm-5.3-flash,...
 magpie groups                       # every role's chain, in order
 ```
 
@@ -111,14 +112,14 @@ Two consequences worth stating out loud:
   primary and the rest are failover. Put a quota-exhausted model *last*, not first: a member that answers
   `429 … free quota used up` costs a wasted round-trip on every single call (measured: `tries=3` before the
   first usable member, versus `tries=1` after reordering).
-- **Family separation is a group decision.** “GLM plans, DeepSeek codes” is expressed by putting only GLM
-  models in `se-planner` and only DeepSeek models first in `se-coder`. Never enforce it by renaming a role or
+- **Family separation is a group decision.** “GLM plans, DeepSeek builds” is expressed by putting only GLM
+  models in `brainstormer` and only DeepSeek models first in `builder`. Never enforce it by renaming a role or
   by editing an agent file per model change.
 
 Verify the policy landed, don't assume it — the router records which member actually served each call:
 
 ```bash
-magpie usage --csv 7d | grep 'group/se-'     # requested_model=group/se-coder  served_model=deepseek-v4.1-flash
+magpie usage --csv 7d | grep 'group/'     # requested_model=group/builder  served_model=deepseek-v4.1-flash
 ```
 
 A role whose requests show a *different family* than its group intends is a group-ordering bug, not a
@@ -132,7 +133,7 @@ opted into it.
 
 | Mode | Who writes | Plan gate |
 |---|---|---|
-| `strict` (default, fail-closed) | the Lead must not write — implementation goes through `se-coder` | mandatory when the repo has a plan directory; a delegation passes only with an `issue_ref` that resolves to a plan file whose audit section shows an open-PA0/PA1-free verdict. A missing `issue_ref`, an unresolvable plan file, or a FAIL/no-verdict denies |
+| `strict` (default, fail-closed) | the Lead must not write — implementation goes through `builder` | mandatory when the repo has a plan directory; a delegation passes only with an `issue_ref` that resolves to a plan file whose audit section shows an open-PA0/PA1-free verdict. A missing `issue_ref`, an unresolvable plan file, or a FAIL/no-verdict denies |
 | `repo` (opt-in, single-owner) | the Lead owns the work and writes directly; a worker is the exception (independent review of a critical change, narrow expertise, two independent parallel pieces, an explicit user request) | the host repo's law decides |
 
 How to know which mode you are in — read it, never assume it:
@@ -154,7 +155,7 @@ Because every pin (the agent file) names `group/<role-id>` and never a member, c
 **one command and nothing else** — no agent-file edit, no restart:
 
 ```bash
-magpie group set se-coder models=<new chain>   # pins still say group/se-coder → they keep working
+magpie group set builder models=<new chain>   # pins still say group/builder → they keep working
 ```
 
 What does *not* follow automatically:
@@ -182,7 +183,7 @@ once, next to the machine, and the probe then checks the declared family instead
 
 ```bash
 # ~/.config/magpie/audit-pins.exceptions   (template: scripts/audit-pins.exceptions)
-group/se-coder autoclaw/zai_auto -> deepseek      # AutoClaw's auto router answers as deepseek-v4-flash-vision-exp
+group/builder autoclaw/zai_auto -> deepseek     # AutoClaw's auto router answers as deepseek-v4-flash-vision-exp
 ```
 
 Without that line the probe fails the member; with a line whose expectation is wrong, it fails too
@@ -193,8 +194,8 @@ Without that line the probe fails the member; with a line whose expectation is w
 `effort=auto` hands the per-turn reasoning level to a classifier model instead of the agent file:
 
 ```bash
-magpie group set se-coder effort=auto classifier=opencode-zen/jev-1.13-free
-magpie group set se-reviewer effort=agent     # opt one role back to its agent file's thinking level
+magpie group set builder effort=auto classifier=opencode-zen/jev-1.13-free
+magpie group set reviewer-1 effort=agent     # opt one role back to its agent file's thinking level
 ```
 
 What that actually means, measured on this pipeline:
@@ -211,7 +212,7 @@ What that actually means, measured on this pipeline:
 
 #### Model ownership of the DeepSeek protocol (pointer, not a copy)
 
-When a role (`se-coder`, `se-devops`) is routed to a DeepSeek model, the batching, JSON-repair, cache and
+When a role (`builder`, or a `reviewer-N` the Lead routed to a DeepSeek model) is routed to a DeepSeek model, the batching, JSON-repair, cache and
 effort rules are **owned by [`../../deepseek-buff/SKILL.md`](../../deepseek-buff/SKILL.md)**. Read it there
 (its batch-injection section, its JSON repair script, its cache/compaction section). Do not restate its
 prompt text, `stepPrompt` string or settings in this file or in an agent prompt: a second copy is a second
@@ -268,8 +269,9 @@ group, whether its `thinking:` is offered by the group's `levels`, and whether t
 ### Model 2 — Mode / role switching inside one session
 - **Signal:** the harness runs a single chat session but can switch persona/mode with permission limits.
 - **Mechanism:** load the role definitions from the config surface the harness actually reads, then switch
-  before each phase — Phase 1 planner (read-only) → Phase 2 coder (after approval) → Phase 3 tester →
-  Phase 4 reviewer → Phase 5 documenter.
+  before each phase — Phase 1 `brainstormer` (read-only) → Phase 1.5 plan audit (Chế độ C, read-only) →
+  Phase 2 `builder` (after approval) → Phase 3 `builder` runs the gates and `tester` adjudicates the
+  evidence → Phase 4 `reviewer-N` → Phase 5 `builder`.
 
 | Harness | Config surface | Notes / constraints |
 |---|---|---|
@@ -291,9 +293,13 @@ group, whether its `thinking:` is offered by the group's `levels`, and whether t
   schema before choosing: an empty `pi mcp list` does not rule Model 1 out.
 - **Mechanism:** the same agent runs the whole pipeline by context-shifting between roles, and must hold
   each role's boundary honestly:
-  - Phase 1 — act as the planner (read-only; plan per the repo template; run the plan gate).
+  - Phase 1 — act as `brainstormer` (read-only; plan per the repo template; run the plan gate).
   - **Stop and ask the user.**
-  - Phase 2 — only after approval, act as the coder.
-  - Phase 3 — act as the tester and run the full gate chain.
-  - Phase 4 — act as the reviewer; attack your own diff and rebut your own decisions.
-  - Phase 5 — act as the documenter; sync metrics from the live source and bump the version.
+  - Phase 1.5 — act as `reviewer-N` in Chế độ C: audit the plan on your own assumptions' blind spots and
+    write the verdict into `## Thẩm định plan`.
+  - Phase 2 — only after approval, act as `builder`.
+  - Phase 3 — act as `builder` and run the full gate chain, then act as `tester` and re-adjudicate that raw
+    evidence statically (you cannot re-run the suite under the read-only boundary; mark it `not-run` if the
+    raw output is missing).
+  - Phase 4 — act as `reviewer-N`; attack your own diff and rebut your own decisions.
+  - Phase 5 — act as `builder` again; sync metrics from the live source and bump the version.

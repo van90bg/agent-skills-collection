@@ -4,11 +4,11 @@
 |---|---|---|---|---|
 | 1 | `gas-webapp-review` | `gas` | `gas review`, `apps script audit`, `sheets webapp`, `lockservice`, `cacheservice` | `gas-webapp-reviewer` + `review-gas-failure-modes` + `SubAgent/reviewer1` |
 | 2 | `webapp-ui-ux-audit` | `web` | `ui audit`, `ux audit`, `wcag`, `performance audit`, `cdp` | `ui-ux-audit` + `reviewer2/3` + `designer` |
-| 3 | `systematic-debugging` | `core` | `debug`, `bug fix`, `root cause`, `flaky` | `systematic-debugging` + `debug-systematic` + `scout` |
+| 3 | `systematic-debugging` | `core` | `debug`, `bug fix`, `root cause`, `flaky` | `systematic-debugging` + `debug-systematic` + `brainstormer` |
 | 4 | `accessibility-audit` | `web` | `a11y`, `wcag`, `accessibility`, `screen reader` | `accessibility` |
 | 5 | `performance-audit` | `web` | `performance`, `lighthouse`, `core web vitals` | `performance` |
 | 6 | `design-system` | `web` | `design system`, `tailwind`, `tokens`, `component library` | `tailwind-design-system` + `ui-design-process` |
-| 7 | `codebase-explorer` | `core` | `explore codebase`, `find files`, `trace dependencies` | `scout` + `improve-codebase-architecture` |
+| 7 | `codebase-explorer` | `core` | `explore codebase`, `find files`, `trace dependencies` | `brainstormer` + `improve-codebase-architecture` |
 | 8 | `code-research` | `core` | `research library`, `api docs`, `read source` | `librarian` |
 | 9 | `security-review` | `core` | `security review`, `xss`, `injection`, `privilege` | `security-reviewer` |
 | 10 | `writing-plans` | `core` | `write plan`, `implementation plan`, `spec to plan` | `writing-plans` |

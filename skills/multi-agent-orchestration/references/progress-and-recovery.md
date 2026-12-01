@@ -58,7 +58,7 @@ PY
 | Việc đã làm trước khi chết | **10–129 turn** (`turnCount`) | Công việc thật đã xảy ra, không phải run chết yểu |
 | Run thành công dài nhất | **25,5 phút** (`0336c04e`) | Trần 30 phút cắt ngay trên đỉnh phân bố thời gian thật |
 | Số run từng `resume` rồi chết lại | **1** (`b085ce41`) | Resume mà chưa nâng trần thì chỉ mua thêm 7 phút |
-| Vai bị giết | se-plan-reviewer 7 · se-planner 4 · se-reviewer 1 | Vai khảo sát nhiều, không phải vai ghi file |
+| Vai bị giết | vai audit plan 7 · vai khảo sát/lập plan 4 · vai review 1 | Vai khảo sát nhiều, không phải vai ghi file |
 
 Nguồn: `/tmp/opencode/timeout-audit.json` (dòng `rows` liệt kê từng run id, thời lượng, tool call, token).
 Lệnh đo phần event (events.jsonl nằm trong run dir, không phải `artifactsDir` — thư mục đó dùng chung):
@@ -206,16 +206,16 @@ Không có receipt thì không có bằng chứng phase đã xong, và lần res
 
 | Loại vai | `toolBudget` / `usageBudget` | Lý do |
 |---|---|---|
-| Read-only (`se-planner`, `se-plan-reviewer`, `se-reviewer`, `scout`, `se-tester`) | **Được phép** hard cap | `tools:` không có `edit`/`write` ⇒ cap chỉ cắt khảo sát, không cắt việc |
-| Mutation-capable (`se-coder`, `se-documenter`) | **CẤM** hard cap | Cap cứng làm worker dừng giữa diff chưa hoàn chỉnh ⇒ cây git đỏ, tệ hơn là không làm |
+| Read-only (`brainstormer`, `tester`, `reviewer-1..3`) | **Được phép** hard cap | `tools:` không có `edit`/`write` ⇒ cap chỉ cắt khảo sát, không cắt việc |
+| Mutation-capable (`builder` — vai ghi duy nhất) | **CẤM** hard cap | Cap cứng làm worker dừng giữa diff chưa hoàn chỉnh ⇒ cây git đỏ, tệ hơn là không làm |
 
-**Phân loại theo `tools:` thật, không theo tên vai.** `se-tester` và `se-devops` khai
-`tools: read, grep, find, ls, bash` — **không** có `edit`/`write`. `se-tester` vì vậy nằm ở hàng read-only
-(nó chạy test bằng `bash`, không sửa test). `se-devops` là **machine-mutating, product-read-only**: nó sửa
-máy chứ không sửa product source, nên vẫn **cấm hard cap** (một cap cứng giữa lúc sửa máy để lại máy ở
-trạng thái nửa vời).
+**Phân loại theo `tools:` thật, không theo tên vai.** `tester` và `reviewer-1..3` khai
+`tools: read, grep, find, ls, bash` — **không** có `edit`/`write`. `tester` vì vậy nằm ở hàng read-only
+(readonly-guard không cho nó chạy `node --test`: nó chấm bằng chứng thô `builder` nộp, không sửa test).
+`builder` là **mutation-capable duy nhất** — nó sửa cả product source lẫn máy — nên vẫn **cấm hard cap**
+(một cap cứng giữa lúc sửa máy để lại máy ở trạng thái nửa vời).
 
-**Đặc biệt: KHÔNG hard cap cho `se-coder`.** `toolTimeoutMs` chỉ để chống wedge (một tool call treo vô
+**Đặc biệt: KHÔNG hard cap cho `builder`.** `toolTimeoutMs` chỉ để chống wedge (một tool call treo vô
 hạn), **không phải ranh giới an toàn cho mutation** — nó không được dùng như ngân sách nỗ lực.
 
 ## 7. Ví dụ đã chứng minh bằng run thật

@@ -8,5 +8,4 @@
 # ~/.config/magpie/usage.jsonl, field `served`), NOT from the response body — the gateway
 # echoes the requested alias back in `model`, so the body can never reveal the real family.
 # A member with no ledger row is reported as a WARN ("family unverified"), not silently passed.
-group/se-coder autoclaw/zai_auto -> deepseek
-group/se-devops autoclaw/zai_auto -> deepseek
+group/builder autoclaw/zai_auto -> deepseek

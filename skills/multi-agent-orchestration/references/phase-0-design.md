@@ -2,7 +2,7 @@
 
 > Reference for [`../SKILL.md`](../SKILL.md) §2. Phase 0 runs **before** Phase 1 and is owned by the
 > Lead, because the Lead is the only role with a channel to the user. Its output is *input* to
-> `se-planner`, not a plan file: no `REQ`, no `AC`, no probe, no approval gate.
+> `brainstormer`, not a plan file: no `REQ`, no `AC`, no probe, no approval gate.
 
 ## When Phase 0 is mandatory
 
@@ -49,7 +49,7 @@ in a machine-schema plan).
 
 ## Handover to Phase 1
 
-`se-planner` receives the playback, the agreed anti-goals, the chosen approach, the tier and the three
+`brainstormer` receives the playback, the agreed anti-goals, the chosen approach, the tier and the three
 baskets. Phase 0 therefore ends with a message to the planner, not with a document: the Lead writes the
 questions, the planner writes the plan. A read-only subagent has no channel to the user, so an "ask the
 user" instruction inside a planner prompt is a dead instruction — see

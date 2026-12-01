@@ -3,7 +3,7 @@
 #
 #   bash probe-groups.sh            first 2 plain members of every group
 #   bash probe-groups.sh --all      every member
-#   bash probe-groups.sh --group se-coder
+#   bash probe-groups.sh --group builder
 #
 # A dead PRIMARY costs a wasted round-trip on every call; a dead last member costs
 # nothing. Exit 1 when a primary cannot answer, 0 otherwise.

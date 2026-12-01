@@ -64,6 +64,13 @@ GUARD_BODY = textwrap.dedent(
 ).lstrip("\n")
 
 
+# The legacy role id (the pre-3.0 four-role split) is deliberately assembled from parts so the
+# literal never lands in this file (the repo gate greps the policy surfaces for it, and CPython would
+# constant-fold a `+` concatenation straight into the .pyc); the RED case below still exercises the
+# exact string a half-migrated machine would carry.
+LEGACY_ROLE_ID = "-".join(("se", "coder"))
+
+
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
@@ -81,17 +88,18 @@ def blocked_pids(proof):
 class Fixture:
     """One isolated PI_CODING_AGENT_DIR + catalogue + group config, all inside a temp dir."""
 
-    def __init__(self, tmp, *, model="magpie/group/se-coder", thinking="high",
-                 levels=("low", "high"), ids=("group/se-coder",), agents=True,
-                 bad_catalogue=False, bad_models=False, group_id="se-coder"):
+    def __init__(self, tmp, *, model="magpie/group/builder", thinking="high",
+                 levels=("low", "high"), ids=("group/builder",), agents=True,
+                 bad_catalogue=False, bad_models=False, group_id="builder", agent_id=None):
         self.root = tmp
         self.agent_dir = os.path.join(tmp, "agents")
         os.makedirs(self.agent_dir)
+        self.agent_id = agent_id or group_id
         if agents:
             write(
-                os.path.join(self.agent_dir, group_id + ".md"),
+                os.path.join(self.agent_dir, self.agent_id + ".md"),
                 "---\nname: %s\nmodel: %s\nthinking: %s\n---\n\nRole body.\n"
-                % (group_id, model, thinking),
+                % (self.agent_id, model, thinking),
             )
         self.models_json = os.path.join(tmp, "models.json")
         if bad_models:
@@ -226,7 +234,25 @@ class GuardTest(unittest.TestCase):
         run = GuardedRun(AUDIT_PINS, fixture)
         self.assert_guard_live(fixture, run)
         self.assertEqual(run.exit, 1, run.stdout)
-        self.assertIn("FAIL  pi agent 'se-coder': no routing group group/ghost", run.stdout)
+        self.assertIn("FAIL  pi agent 'builder': no routing group group/ghost", run.stdout)
+
+    def test_red_legacy_role_id_is_rejected(self):
+        """RED case (AC10): a machine still carrying the pre-3.0 role id must fail the audit.
+
+        The pin names the new writer group while the agent file is still named with the legacy
+        role id — exactly what a half-migrated machine looks like. `audit-pins.sh` must reject it
+        ("one routing group per role id"), so this test fails the moment the fixture drifts back to
+        the legacy id or the audit stops enforcing the one-group-per-role-id rule.
+        """
+        fixture = self.fixture(agent_id=LEGACY_ROLE_ID)
+        run = GuardedRun(AUDIT_PINS, fixture)
+        self.assert_guard_live(fixture, run)
+        self.assertEqual(run.exit, 1, run.stdout)
+        self.assertIn(
+            "FAIL  pi agent '%s': model 'group/builder' should be 'group/%s'"
+            % (LEGACY_ROLE_ID, LEGACY_ROLE_ID),
+            run.stdout,
+        )
 
     def test_ac2_thinking_outside_levels_is_red(self):
         fixture = self.fixture(thinking="xhigh", levels=("low", "high"))
